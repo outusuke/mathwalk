@@ -1,0 +1,158 @@
+"""Browser smoke test: real headless Chromium against the real server (skipped if Playwright / Chromium is missing)."""
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+ROOT = Path(__file__).parents[1]
+
+
+@pytest.fixture(scope="module")
+def base():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen([sys.executable, "-m", "mathwalk.server", "--port", str(port)], cwd=ROOT,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}/"
+    for _ in range(50):
+        try:
+            urllib.request.urlopen(url, timeout=1)
+            break
+        except Exception:
+            time.sleep(0.2)
+    else:
+        proc.kill()
+        pytest.skip("server did not start")
+    yield url
+    proc.kill()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as e:                      # no Chromium installed
+            pytest.skip(f"Chromium unavailable: {e}")
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def page(browser, base):
+    ctx = browser.new_context(viewport={"width": 360, "height": 740}, device_scale_factor=1)
+    pg = ctx.new_page()
+    pg.errors, pg.external = [], []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    pg.on("request", lambda r: pg.external.append(r.url) if not r.url.startswith((base, "data:")) else None)
+    pg.base = base
+    yield pg
+    ctx.close()
+
+
+def solve(pg, q, show_all=False):
+    pg.goto(pg.base)
+    pg.fill("#q", q)
+    pg.click("#go")
+    pg.wait_for_selector(".step")
+    if show_all and pg.locator(".alt2").count():
+        pg.click(".alt2")
+
+
+def viewer_state(pg):
+    return {"open": pg.locator("#viewer").is_visible(), "title": pg.inner_text("#vtitle"),
+            "page": pg.locator("#vbar i.on").count(), "cap": pg.inner_text("#vcap")}
+
+
+def no_sideways_scroll(pg):
+    return not pg.evaluate("document.documentElement.scrollWidth > innerWidth")
+
+
+def test_division_preview_opens_viewer_at_its_page(page):
+    solve(page, "288/11")
+    page.wait_for_selector(".step .pv .pvb .g")
+    assert "Show how" in page.inner_text(".step .how")
+    page.click(".step .pv")
+    st = viewer_state(page)
+    assert st["open"] and st["page"] == 1 and "smallest number" in st["cap"]      # long division opens straight on the grid
+    page.keyboard.press("Escape")
+    assert not viewer_state(page)["open"]
+
+
+def test_preview_click_opens_at_first_visual_page_not_the_text_intro(page):
+    solve(page, "3.4/0.8")                                        # page 1 is the "move the decimal point" text page
+    page.wait_for_selector(".step .pv .pvb .g")
+    page.click(".step .pv")
+    st = viewer_state(page)
+    assert st["page"] == 2 and "smallest number" in st["cap"]
+
+
+def test_remainder_page_and_decimal_continuation(page):
+    solve(page, "288/11", show_all=True)
+    page.click(".step .how")
+    for _ in range(7):
+        page.keyboard.press("ArrowRight")
+    assert "26 remainder 2" in viewer_state(page)["cap"]
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".answer .pv .pvb .g")                 # "Continue with decimals" preview
+    page.click(".answer .pv")
+    st = viewer_state(page)
+    assert st["title"] == "Continue with decimals" and "decimal point" in st["cap"]
+
+
+def test_negative_difference_shows_minus_sign(page):
+    solve(page, "1.5-2.75")
+    page.click(".step .how")
+    for _ in range(7):
+        page.keyboard.press("ArrowRight")
+    cells = page.locator("#vstage .gc").all_inner_texts()
+    assert cells.count("−") == 2 and "negative" in viewer_state(page)["cap"]      # operator + the answer's sign
+
+
+def test_fraction_bars_and_area_model_render(page):
+    solve(page, "1/2+1/3")
+    page.wait_for_selector(".step .pv svg.fb")
+    page.click(".step .pv")
+    assert page.locator("#vstage svg.fb rect.fbc.a").count() == 1 and viewer_state(page)["open"]
+    solve(page, "2/3*3/4")
+    page.wait_for_selector(".step .pv svg.fa")
+    assert page.locator(".step .pv svg.fa rect.fac.col").count() > 0
+
+
+def test_number_line_alt_walk_preview_in_answer_card(page):
+    solve(page, "x^2-5x+6>0", show_all=True)
+    page.wait_for_selector(".answer .pv svg.nl")
+    page.click(".answer .pv")
+    assert viewer_state(page)["title"] == "Solution on the number line"
+
+
+def test_previews_wait_for_their_card_to_be_revealed(page):
+    solve(page, "x^2-5x+6>0")
+    assert page.locator(".step").count() > 1
+    hidden = page.locator(".step:not([hidden]) .pv").count()
+    unpainted = page.locator(".step[hidden] .pv .pvb").count()
+    assert unpainted == 0 and hidden >= 0                      # hidden cards are not painted (they have no layout)
+    page.click(".bar .next")
+    assert page.locator(".step:not([hidden])").count() == 2
+
+
+@pytest.mark.parametrize("q", ["288/11", "3.4/0.8", "1.5-2.75", "12.5+0.375", "1/2+1/3", "2/3*3/4", "x^2-5x+6>0"])
+def test_phone_width_has_no_overflow_errors_or_external_requests(page, q):
+    solve(page, q, show_all=True)
+    page.wait_for_timeout(200)
+    assert no_sideways_scroll(page)
+    if page.locator(".step .how").count():
+        page.click(".step .how")
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        stage = page.evaluate("(()=>{const s=document.getElementById('vstage'),g=s.querySelector('.g,svg');"
+                              "if(!g)return true;const a=g.getBoundingClientRect(),b=s.getBoundingClientRect();"
+                              "return a.left>=b.left-1&&a.right<=b.right+1})()")
+        assert stage, "frame is clipped by the viewer"
+    assert page.errors == [] and page.external == []

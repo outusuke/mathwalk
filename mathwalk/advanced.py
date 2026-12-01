@@ -1,0 +1,222 @@
+"""Step-by-step for rational, radical, exponential, absolute-value and higher-degree equations."""
+from __future__ import annotations
+import sympy as sp
+from .models import Solution, make_step, fmt, fmt_latex, sub
+from .linear import solve_linear
+from .quadratic import solve_quadratic
+from . import verify as V
+
+
+def _eq(l, r):
+    return sp.Eq(l, r, evaluate=False)
+
+
+def _deg(e, x):
+    try:
+        return sp.Poly(sp.expand(e.lhs - e.rhs), x).degree()
+    except sp.PolynomialError:
+        return None
+
+
+def _inner(eq, x):
+    """Solve a simple sub-equation; return (roots, substeps)."""
+    d = _deg(eq, x)
+    s = None
+    if d in (0, 1, -sp.oo):
+        s = solve_linear(eq, x, fmt(eq))
+    elif d == 2:
+        s = solve_quadratic(eq, x, fmt(eq))
+    roots = sorted(sp.solve(eq, x), key=lambda r: sp.re(sp.N(r)))
+    subs = [sub(f"{st.explain}", f"{st.before_latex} \\;\\Rightarrow\\; {st.after_latex}")
+            for st in (s.steps if s else [])
+            if st.rule != "check"]
+    return roots, subs
+
+
+def _finish(sol, orig, x, roots, how="real"):
+    sol.answer = "   or   ".join(f"x = {fmt(r)}" for r in roots) or "No solution"
+    sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(r)}" for r in roots) or "No solution"
+    exp = set(sp.solveset(orig, x, sp.S.Reals if how == "real" else sp.S.Complexes))
+    same = len(exp) == len(roots) and all(any(sp.simplify(sp.expand_log(r - e, force=True)) == 0 for e in exp) for r in roots)
+    sol.verified = same and all(s.verified for s in sol.steps)
+    return sol
+
+
+def _check_step(sol, orig, x, roots):
+    parts, agree = [], True
+    for r in roots:
+        l, rr = sp.simplify(orig.lhs.subs(x, r)), sp.simplify(orig.rhs.subs(x, r))
+        exact = sp.simplify(l - rr) == 0
+        try:   # cross-check the mark numerically
+            agree = agree and (abs(complex(sp.N(l - rr))) < 1e-9) == exact
+        except Exception:
+            agree = False
+        parts.append(f"x = {fmt(r)}: {fmt(l)} = {fmt(rr)} {'✓' if exact else '✗'}")
+    sol.steps.append(make_step("check", "Check each answer in the original equation.",
+                               orig, "   and   ".join(parts) or "no candidates", agree))
+
+
+def solve_rational(eq, x, problem):
+    sol = Solution(problem=problem, type="rational_equation")
+    dens = [d for d in (sp.denom(sp.together(t)) for t in (eq.lhs, eq.rhs)) if d.has(x)]
+    lcd = sp.factor(sp.lcm(*dens)) if len(dens) > 1 else dens[0]
+    bad = sorted(sp.solve(lcd, x), key=lambda r: sp.re(sp.N(r)))
+    sol.steps.append(make_step(
+        "restrictions", "A denominator can't be 0, so find the values x is not allowed to take.",
+        eq, f"x ≠ {', '.join(fmt(b) for b in bad)}",
+        V.same_set(sp.Union(*[sp.solveset(d, x, V.CX) for d in dens]), sp.FiniteSet(*bad)),
+        substeps=[sub(f"Set the denominator {fmt(lcd)} = 0 and solve.")]))
+    new = _eq(sp.expand(sp.cancel(eq.lhs * lcd)), sp.expand(sp.cancel(eq.rhs * lcd)))
+    sol.steps.append(make_step(
+        "clear_denominators", f"Multiply both sides by {fmt(lcd)} to clear the fractions.", eq, new,
+        set(sp.solve(new, x)) - set(bad) == set(sp.solve(eq, x)),
+        substeps=[sub("Every fraction cancels with the denominator you multiplied by.")]))
+    roots, subs = _inner(new, x)
+    sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", new,
+                               "   or   ".join(f"x = {fmt(r)}" for r in roots),
+                               V.roots_are(new, roots, x), substeps=subs))
+    good = [r for r in roots if r not in bad]
+    if len(good) != len(roots):
+        sol.steps.append(make_step(
+            "reject_extraneous", "Throw out any answer that makes a denominator 0.",
+            "   or   ".join(f"x = {fmt(r)}" for r in roots),
+            "   or   ".join(f"x = {fmt(r)}" for r in good) or "no valid solutions",
+            all((r in good) == all(sp.simplify(d.subs(x, r)) != 0 for d in dens) for r in roots)))
+    _check_step(sol, eq, x, good)
+    return _finish(sol, eq, x, good)
+
+
+def solve_radical(eq, x, problem):
+    """Equation with one square root: isolate it, square, solve, reject extraneous roots."""
+    sol = Solution(problem=problem, type="radical_equation")
+    f = eq.lhs - eq.rhs
+    rads = [p for p in f.atoms(sp.Pow) if p.exp.is_Rational and p.exp.q == 2 and p.base.has(x)]
+    if len(rads) != 1:
+        return None
+    rad = rads[0]
+    a = sp.expand(f).coeff(rad)
+    rest = sp.expand(f - a * rad)
+    if a == 0 or rest.has(rad) or a.has(x):
+        return None
+    iso = _eq(rad, sp.expand(-rest / a))
+    if iso != eq:
+        sol.steps.append(make_step("isolate_radical", "Get the square root alone on one side.", eq, iso, V.equiv(eq, iso, x, V.R)))
+    sq = _eq(sp.expand(rad.base), sp.expand(iso.rhs ** 2))
+    sol.steps.append(make_step(
+        "square_both_sides", "Square both sides to remove the square root.", iso, sq, V.implies(iso, sq, x, V.R),
+        substeps=[sub("Squaring can add fake solutions, so we must check at the end.")]))
+    roots, subs = _inner(sq, x)
+    sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", sq,
+                               "   or   ".join(f"x = {fmt(r)}" for r in roots),
+                               V.roots_are(sq, roots, x), substeps=subs))
+    good = [r for r in roots if sp.simplify(eq.lhs.subs(x, r) - eq.rhs.subs(x, r)) == 0]
+    _check_step(sol, eq, x, roots)
+    if len(good) != len(roots):
+        sol.steps[-1].explain = "Check each answer in the original equation — some may be extraneous."
+    return _finish(sol, eq, x, good)
+
+
+def solve_exponential(eq, x, problem):
+    sol = Solution(problem=problem, type="exponential_equation")
+    pw = [p for p in (eq.lhs - eq.rhs).atoms(sp.Pow) if p.exp.has(x) and not p.base.has(x)]
+    pw += [t for t in (eq.lhs - eq.rhs).atoms(sp.exp) if t.args[0].has(x)]
+    if len(pw) != 1:
+        return None
+    p = pw[0]
+    pbase, pexp = (sp.E, p.args[0]) if isinstance(p, sp.exp) else (p.base, p.exp)
+    f = eq.lhs - eq.rhs
+    c = sp.expand(f).coeff(p)
+    k = sp.expand(f - c * p)
+    if c == 0 or c.has(x) or k.has(x):
+        return None
+    cur = eq
+    iso = _eq(p, -k / c)
+    if iso != eq:
+        sol.steps.append(make_step("isolate_power", "Get the power with x in the exponent alone.", eq, iso, V.equiv(eq, iso, x, V.R)))
+        cur = iso
+    b, rhs = pbase, iso.rhs
+    if rhs <= 0:
+        sol.steps.append(make_step("no_real_solution", "A positive number raised to any power is positive, so it can never equal this.", cur, "No solution", V.has_no_solution(cur, x, V.R)))
+        sol.answer = sol.answer_latex = "No solution"
+        return sol
+    n = sp.log(rhs, b)
+    if n.is_Rational:
+        new = _eq(pexp, n)
+        sol.steps.append(make_step("same_base", f"Write {fmt(rhs)} as a power of {fmt(b)}, then set the exponents equal.",
+                                   cur, new, V.equiv(cur, new, x, V.R), substeps=[sub(f"{fmt(rhs)} = {fmt(b)}^{fmt(n)}")]))
+    else:
+        new = _eq(pexp, sp.log(rhs) / sp.log(b))
+        sol.steps.append(make_step("take_log", f"Take the logarithm of both sides to bring the exponent down.",
+                                   cur, new, V.equiv(cur, new, x, V.R), substeps=[sub("log(aᵇ) = b·log(a)")]))
+    roots, subs = _inner(new, x)
+    sol.steps.append(make_step("solve_exponent", "Solve for x.", new, "   or   ".join(f"x = {fmt(r)}" for r in roots),
+                               V.roots_are(new, roots, x), substeps=subs))
+    _check_step(sol, eq, x, roots)
+    sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
+    return _finish(sol, eq, x, roots)
+
+
+def solve_abs(eq, x, problem):
+    sol = Solution(problem=problem, type="absolute_value_equation")
+    ab = list((eq.lhs - eq.rhs).atoms(sp.Abs))
+    if len(ab) != 1:
+        return None
+    A = ab[0]
+    f = eq.lhs - eq.rhs
+    c = sp.expand(f).coeff(A)
+    k = sp.expand(f - c * A)
+    if c == 0 or k.has(x) or c.has(x) or k.has(A):
+        return None
+    iso = _eq(A, -k / c)
+    cur = eq
+    if iso != eq:
+        sol.steps.append(make_step("isolate_abs", "Get the absolute value alone.", eq, iso, V.equiv(eq, iso, x, V.R)))
+        cur = iso
+    if iso.rhs < 0:
+        sol.steps.append(make_step("abs_negative", "An absolute value is never negative, so there is no solution.", cur, "No solution", V.has_no_solution(cur, x, V.R)))
+        sol.answer = sol.answer_latex = "No solution"
+        return sol
+    inner, v = A.args[0], iso.rhs
+    e1, e2 = _eq(inner, v), _eq(inner, -v)
+    sol.steps.append(make_step("split_abs", "|A| = b means A = b or A = −b. Split into two equations.", cur,
+                               [e1, e2] if v != 0 else e1,
+                               V.equiv(cur, [e1, e2] if v != 0 else e1, x, V.R)))
+    roots = []
+    for e in ([e1, e2] if v != 0 else [e1]):
+        r, subs = _inner(e, x)
+        roots += r
+        sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"x = {fmt(t)}" for t in r),
+                                   V.roots_are(e, r, x), substeps=subs))
+    roots = sorted(set(roots), key=lambda r: sp.re(sp.N(r)))
+    _check_step(sol, eq, x, roots)
+    return _finish(sol, eq, x, roots)
+
+
+def solve_polynomial(eq, x, problem):
+    """Degree >= 3: factor, then zero-product rule."""
+    sol = Solution(problem=problem, type="polynomial_equation")
+    poly = sp.expand(eq.lhs - eq.rhs)
+    cur = eq
+    if eq.rhs != 0:
+        cur = _eq(poly, 0)
+        sol.steps.append(make_step("move_terms", "Move everything to one side so the other side is 0.", eq, cur, V.equiv(eq, cur, x)))
+    fac = sp.factor(poly)
+    if not fac.is_Mul and not fac.is_Pow:
+        return None
+    new = _eq(fac, 0)
+    sol.steps.append(make_step("factor", "Factor the polynomial.", cur, new, V.equiv(cur, new, x)))
+    facs = [b for b, _ in sp.factor_list(poly)[1]]
+    cases = [_eq(b, 0) for b in facs]
+    sol.steps.append(make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.", new, cases,
+                               V.equiv(new, cases, x)))
+    roots = []
+    for e in cases:
+        if _deg(e, x) not in (0, 1, 2):
+            return None
+        r, subs = _inner(e, x)
+        roots += r
+        sol.steps.append(make_step("solve_case", "Solve this factor.", e, "   or   ".join(f"x = {fmt(t)}" for t in r),
+                                   V.roots_are(e, r, x), substeps=subs))
+    roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r))))
+    _check_step(sol, eq, x, roots)
+    return _finish(sol, eq, x, roots, how="complex")

@@ -1,0 +1,97 @@
+# mathwalk
+
+Solves math problems and shows the work one step at a time. Every step is checked before it is returned. The output is plain JSON, so any front end can draw it. A small web page is included.
+
+It covers arithmetic, linear and quadratic equations, inequalities, 2×2 linear systems, derivatives, integrals, limits, trig and log equations, and rational and radical expressions. Anything else gets a SymPy answer with no steps (`detailed: false`).
+
+```
+$ python -m mathwalk "2x+3=11"
+Problem: 2x+3=11   [linear_equation]
+
+Step 1: Subtract 3 from both sides to isolate the x term.
+    2*x + 3 = 11
+  → 2*x = 8
+
+Step 2: Divide both sides by 2.
+    2*x = 8
+  → x = 4
+
+Step 3: Check the answer: substitute it back into the original equation.
+    2*(4) + 3 = 11
+  → 11 = 11  ✓
+
+Answer: x = 4
+```
+
+## Install
+
+```bash
+pip install -r requirements.txt
+```
+
+LaTeX input also needs `antlr4-python3-runtime==4.11`.
+
+## Usage
+
+From the command line:
+
+```bash
+python -m mathwalk "d/dx x^2*sin(x)" --json
+python -m mathwalk "288/11" --walk     # every walkthrough page as text
+```
+
+From Python:
+
+```python
+from mathwalk import solve
+
+sol = solve("3(x-1)+2=5x-7")
+print(sol.pretty())     # text
+print(sol.to_json())    # JSON
+```
+
+Every step in the JSON has `rule`, `explain`, `before`, `after`, LaTeX versions of both, and `verified`, the result of its check. It also has `walk`, a list of frames for the "Show how" pager. Frames are plain JSON, so a client can draw them itself.
+
+Don't show a step to a learner if `verified` is false, or at least warn them. `Solution.verified` is true only if every step is. The checks are in `verify.py`. See the limits below for what `verified: true` means.
+
+`before_hl` and `after_hl` are the LaTeX with changed parts wrapped in `\htmlClass{hl-old}{…}` and `\htmlClass{hl-new}{…}`. They are empty when nothing can be marked, so fall back to `before_latex` and `after_latex`. To render the marks, KaTeX needs `trust` set to allow `\htmlClass`. Allow only that command.
+
+### Web page
+
+```bash
+podman build -t mathwalk -f Containerfile .
+podman run -d --init --restart=always --replace --name mathwalk --network host mathwalk
+```
+
+Then open http://127.0.0.1:8000.
+
+Each solve runs in its own child process with a 10 s timeout and a 1 GiB memory cap, so a bad input can't take the server down. KaTeX is bundled and served from `/vendor/*`, with a path-traversal check. Nothing loads from a CDN.
+
+## Develop and test
+
+```bash
+pytest
+```
+
+`tests/test_web_smoke.py` runs the real server in headless Chromium through Playwright. It is skipped if Chromium isn't installed.
+
+To add a problem type, write a module with `solve_xxx(...) -> Solution` that pushes one verified `Step` per rule. Then classify it in `engine.solve` and add tests that assert `sol.verified`. For a visual, build frames in `walkthrough.py` and pass `walk=` to `make_step`.
+
+## Known limits
+
+- Log equations: natural log only (`log`, `ln`).
+- Trig equations: one function (sin, cos or tan) of a linear argument, alone or as a polynomial in it. Mixed forms like `sin x = cos x` fall back to SymPy.
+- Limits of 0·∞, ∞−∞ and 1^∞ fall back to SymPy.
+- Grid pages cover whole-number and decimal arithmetic. Other types use the tex pager.
+- A "simplify" step only appears when the result is strictly shorter.
+- Variables other than the one being solved for must be numbers. Otherwise the solver falls back to SymPy.
+- All checks use SymPy, so they are only as good as SymPy. A check that can't decide counts as a failure.
+- Steps are checked exactly where possible: equations by solution set, linear systems by row reduction, integral steps by identities on the integrand, and limits against SymPy's limit. Integral answers are also differentiated back.
+- Trig answers with `n` are tested for a range of `n` and against SymPy on [0, 2π). They are not proven for every integer.
+- The "solved by SymPy" fallbacks (`detailed: false`) are only sampled at many points. A sampled check can miss a root between points. A generic system answer is only substituted back, so a missed solution goes unnoticed.
+- SymPy gives an incomplete answer for periodic inequalities such as `sin(x) > 0`. The sampled check catches it and marks the result unverified.
+- Fraction bars need a common denominator of 12 or less.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE). The bundled KaTeX in `mathwalk/web/vendor/katex` is MIT-licensed and keeps its own license file.

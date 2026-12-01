@@ -1,0 +1,143 @@
+"""Linear equations: a1*x + b1 = a2*x + b2."""
+from __future__ import annotations
+
+import sympy as sp
+
+from .models import Solution, make_step, fmt, fmt_latex, sub
+from .walkthrough import tex_frame
+from .verify import solution_set
+
+
+def _eq(l, r):
+    return sp.Eq(l, r, evaluate=False)
+
+
+def _mark(expr, pick, cls="hl-old") -> str:
+    """LaTeX of a sum with the terms chosen by `pick` wrapped in \\htmlClass{cls}{...}."""
+    terms = expr.as_ordered_terms() if expr.is_Add else [expr]
+    out = ""
+    for i, t in enumerate(terms):
+        neg = t.could_extract_minus_sign()
+        body = sp.latex(-t if neg else t)
+        s = ("-" if neg else "") + body if i == 0 else (" - " if neg else " + ") + body
+        out += rf"\htmlClass{{{cls}}}{{{s}}}" if pick(t) else s
+    return out
+
+
+def _shift_walk(cur, new, v, side, explain):
+    """Balance method for 'subtract/add v on both sides': show the term, write it under both sides, simplify."""
+    neg = v.could_extract_minus_sign()
+    op = rf"\htmlClass{{hl-new}}{{{'+' if neg else '-'}\,{sp.latex(-v if neg else v)}}}"
+    side_l, side_r = (cur.lhs, cur.rhs)
+    pick_l = (lambda t: t == v) if side == "l" else (lambda t: False)
+    pick_r = (lambda t: t == v) if side == "r" else (lambda t: False)
+    return [
+        tex_frame(f"{_mark(side_l, pick_l)} = {_mark(side_r, pick_r)}", explain),
+        tex_frame(f"{sp.latex(side_l)} {op} = {sp.latex(side_r)} {op}",
+                  "Do the same to both sides so the equation stays balanced."),
+        tex_frame(fmt_latex(new), "Simplify: the terms on one side cancel, and we combine the other side."),
+    ]
+
+
+def _divide_walk(cur, new, a, explain):
+    d = rf"\htmlClass{{hl-new}}{{{sp.latex(a)}}}"
+    return [
+        tex_frame(fmt_latex(cur), explain),
+        tex_frame(rf"\frac{{{sp.latex(cur.lhs)}}}{{{d}}} = \frac{{{sp.latex(cur.rhs)}}}{{{d}}}",
+                  f"Divide both sides by {fmt(a)}."),
+        tex_frame(fmt_latex(new), f"On the left {fmt(cur.lhs)} ÷ {fmt(a)} leaves x; on the right {fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}."),
+    ]
+
+
+def _check_walk(eq, x, v, ph, lv, rv):
+    """Substitute, evaluate each side with the arithmetic engine, compare."""
+    from .arithmetic import solve_arithmetic
+    from .parser import parse
+    ls, rs = fmt(eq.lhs.subs(x, ph)), fmt(eq.rhs.subs(x, ph))
+    frames = [tex_frame(f"{sp.latex(parse(ls, evaluate=False), order='none')} = {sp.latex(parse(rs, evaluate=False), order='none')}",
+                        f"Replace x with {fmt(v)} in the original equation.")]
+    for name, s, val in (("left", ls, lv), ("right", rs, rv)):
+        try:
+            chain = [sp.latex(parse(s, evaluate=False), order="none")] + [st.after_latex for st in solve_arithmetic(s).steps]
+        except Exception:
+            chain = [sp.latex(parse(s, evaluate=False), order="none"), sp.latex(val)]
+        if len(chain) > 1:
+            frames.append(tex_frame(" = ".join(chain), f"Work out the {name} side."))
+    ok = lv == rv
+    frames.append(tex_frame(rf"{sp.latex(lv)} = {sp.latex(rv)} \;{{{'\\checkmark' if ok else '\\times'}}}",
+                            "Both sides are equal, so the answer is correct." if ok else "The sides differ, so this is not a solution."))
+    return frames
+
+
+def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
+    expected = solution_set(eq, x)
+    sol = Solution(problem=problem, type="linear_equation")
+    cur = eq
+
+    def both(op, v):   # "(2x + 3) - 3 = (11) - 3"
+        w = lambda e: f"({fmt(e)})" if e.is_Add else fmt(e)
+        return [sub(f"Do the same to both sides:  {w(cur.lhs)} {op} {fmt(v)} = {w(cur.rhs)} {op} {fmt(v)}")]
+
+    def push(rule, explain, new, substeps=None, walk=None):
+        nonlocal cur
+        ok = solution_set(new, x) == expected
+        sol.steps.append(make_step(rule, explain, cur, new, ok, substeps=substeps, walk=walk))
+        cur = new
+
+    l, r = sp.expand(eq.lhs), sp.expand(eq.rhs)
+    if (l, r) != (eq.lhs, eq.rhs):
+        push("simplify_sides", "Expand brackets and combine like terms on each side.", _eq(l, r))
+
+    pl, pr = sp.Poly(l, x), sp.Poly(r, x)
+    dens = [c.q for c in (*pl.all_coeffs(), *pr.all_coeffs()) if c.is_Rational]
+    lcd = sp.ilcm(*dens) if dens else 1
+    if lcd > 1:
+        new_l, new_r = sp.expand(l * lcd), sp.expand(r * lcd)
+        push("clear_fractions", f"Multiply both sides by {lcd}, the least common denominator, to clear the fractions.",
+             _eq(new_l, new_r), [sub(f"The denominators are {', '.join(str(d) for d in sorted(set(dens)) if d > 1)}; their LCD is {lcd}."),
+                                 sub(f"Multiply every term on both sides by {lcd}.")])
+        l, r = new_l, new_r
+        pl, pr = sp.Poly(l, x), sp.Poly(r, x)
+    a1, b1 = pl.coeff_monomial(x), pl.coeff_monomial(1)
+    a2, b2 = pr.coeff_monomial(x), pr.coeff_monomial(1)
+    a = a1 - a2
+
+    if a2 != 0:
+        new_l = a * x + b1 if a != 0 else b1
+        ex = f"Subtract {fmt(a2 * x)} from both sides so the x terms are on one side."
+        new_eq = _eq(new_l, b2)
+        push("subtract_variable_term", ex, new_eq, both("-", a2 * x),
+             walk=_shift_walk(cur, new_eq, a2 * x, "r", ex))
+
+    if a == 0:  # x cancelled -> identity or contradiction
+        if b1 == b2:
+            push("identity", "Both sides are always equal, so every value of x works.", _eq(b1, b2))
+            sol.answer = "All real numbers (infinitely many solutions)"
+        else:
+            push("contradiction", "The two sides can never be equal, so there is no solution.", _eq(b1, b2))
+            sol.answer = "No solution"
+        sol.answer_latex = sol.answer
+    else:
+        if b1 != 0:
+            ex = (f"Subtract {fmt(b1)} from both sides to isolate the x term." if b1 > 0
+                  else f"Add {fmt(-b1)} to both sides to isolate the x term.")
+            new_eq = _eq(a * x, b2 - b1)
+            push("subtract_constant", ex, new_eq, both("-" if b1 > 0 else "+", abs(b1)),
+                 walk=_shift_walk(cur, new_eq, sp.Integer(b1), "l", ex))
+        if a != 1:
+            new_eq = _eq(x, (b2 - b1) / a)
+            push("divide_both_sides", f"Divide both sides by {fmt(a)}.", new_eq,
+                 [sub(f"Do the same to both sides:  ({fmt(cur.lhs)}) / {fmt(a)} = ({fmt(cur.rhs)}) / {fmt(a)}")],
+                 walk=_divide_walk(cur, new_eq, a, f"Divide both sides by {fmt(a)}."))
+        sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
+        v = cur.rhs                      # check by substituting back into the ORIGINAL equation
+        ph = sp.Symbol(f"({fmt(v)})")
+        lv, rv = eq.lhs.subs(x, v), eq.rhs.subs(x, v)
+        sol.steps.append(make_step(
+            "check", "Check the answer: substitute it back into the original equation.",
+            f"{fmt(eq.lhs.subs(x, ph))} = {fmt(eq.rhs.subs(x, ph))}",
+            f"{fmt(lv)} = {fmt(rv)}  {'✓' if lv == rv else '✗'}", lv == rv,
+            walk=_check_walk(eq, x, v, ph, lv, rv)))
+
+    sol.verified = all(s.verified for s in sol.steps)
+    return sol

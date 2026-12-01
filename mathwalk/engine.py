@@ -1,0 +1,181 @@
+"""Classify a problem and dispatch to the right step engine."""
+from __future__ import annotations
+
+import re
+import sympy as sp
+
+from .arithmetic import solve_arithmetic
+from .derivative import solve_derivative
+from .linear import solve_linear
+from .models import Solution, make_step, fmt, fmt_latex
+from .parser import ParseError, parse, parse_equation
+from .simplify import simpler_form
+from .quadratic import solve_quadratic
+from . import advanced
+from .integral import INT_RE, parse_integral, solve_integral
+from .systems import split_system, solve_system
+from .inequality import REL_RE, parse_inequality, solve_inequality
+from . import verify as V
+from .verify import same_expr
+from .limit import LIM_RE, parse_limit, solve_limit
+from .rational import simplify_rational
+from . import transcendental
+
+
+class UnsupportedProblem(ValueError):
+    pass
+
+
+_DERIV_RE = re.compile(r"^\s*(?:d\s*/\s*d\s*([a-zA-Z])\s*:?|derivative\s+of|diff\s*(?=\())", re.I)
+
+
+def _pick_var(expr, var: str | None) -> sp.Symbol:
+    syms = sorted(expr.free_symbols, key=lambda s: s.name)
+    if var:
+        return sp.Symbol(var)
+    if len(syms) == 1:
+        return syms[0]
+    if not syms:
+        raise UnsupportedProblem("No variable found.")
+    names = ", ".join(s.name for s in syms)
+    raise UnsupportedProblem(f"Several variables ({names}); pass var='...' to choose one.")
+
+
+def solve(problem: str, var: str | None = None) -> Solution:
+    """Solve `problem` (plain text) and return a verified step-by-step Solution."""
+    sol = _solve(problem, var)
+    sol.verified = bool(sol.verified) and all(st.verified for st in sol.steps)
+    return sol
+
+
+def _solve(problem: str, var: str | None = None) -> Solution:
+    text = problem.strip()
+
+    # ---- derivative: "d/dx x^2 sin(x)", "derivative of ...", "diff(...)" ----
+    m = _DERIV_RE.match(text)
+    if m:
+        body = text[m.end():].strip()
+        if m.group(0).lower().lstrip().startswith("diff"):   # diff(expr) -> expr
+            body = body[1:-1] if body.endswith(")") else body[1:]
+        expr = parse(body)
+        x = sp.Symbol(m.group(1)) if m.group(1) else _pick_var(expr, var)
+        return solve_derivative(expr, x, problem)
+
+    # ---- integrals: "integrate x^2 sin(x)", "∫ x dx", "integrate x^2 from 0 to 1" ----
+    if INT_RE.match(text):
+        body, ivar, lim = parse_integral(text)
+        expr = parse(body)
+        x = sp.Symbol(ivar) if ivar else _pick_var(expr, var)
+        limits = tuple(parse(t) for t in lim) if lim else None
+        return solve_integral(expr, x, problem, limits)
+
+    # ---- limits: "lim x->0 sin(x)/x", "limit of ... as x->oo" ---------------------
+    if LIM_RE.match(text):
+        try:
+            body, lv, tgt, dr = parse_limit(text)
+        except ValueError as exc:
+            raise ParseError(str(exc)) from exc
+        x = sp.Symbol(lv)
+        try:
+            return solve_limit(parse(body), x, parse(tgt), dr, problem)
+        except NotImplementedError as exc:
+            raise UnsupportedProblem(f"This limit is beyond what the solver can do yet ({exc}).") from exc
+
+    # ---- systems: "x+y=5, x-y=1" ------------------------------------------
+    parts = split_system(text)
+    if len(parts) >= 2 and all(p.count("=") == 1 for p in parts):
+        return solve_system(parts, problem)
+
+    # ---- inequalities: x^2-5x+6>0, 2x+3<=11 ---------------------------------
+    if REL_RE.search(text) and "->" not in text and "=" not in text.replace("<=", "").replace(">=", "").replace("≤", "").replace("≥", ""):
+        l, op, r = parse_inequality(text)
+        x = _pick_var(l + r, var)
+        return solve_inequality(l, op, r, x, problem)
+
+    # ---- equations -----------------------------------------------------------
+    if text.count("=") == 1:
+        eq = parse_equation(text)
+        x = _pick_var(eq.lhs + eq.rhs, var)
+        if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
+            return _generic_equation(eq, x, problem)
+        try:
+            deg = sp.Poly(sp.expand(eq.lhs - eq.rhs), x).degree()
+        except sp.PolynomialError:
+            deg = None
+        if deg in (0, 1, -sp.oo):   # 0 or -oo = x cancelled out (contradiction / identity)
+            return solve_linear(eq, x, problem)
+        if deg == 2:
+            return solve_quadratic(eq, x, problem)
+        return _advanced(eq, x, problem)
+
+    if "=" in text:
+        raise UnsupportedProblem("Expected exactly one '=' sign.")
+
+    # ---- plain expressions -------------------------------------------------
+    expr = parse(text)
+    if not expr.free_symbols:
+        return solve_arithmetic(text)
+    return _simplify_expression(expr, problem)
+
+
+def _advanced(eq, x, problem):
+    f = eq.lhs - eq.rhs
+    tries = []
+    if f.has(sp.log): tries.append(transcendental.solve_log)
+    if any(t.has(x) for t in f.atoms(sp.sin, sp.cos, sp.tan)): tries.append(transcendental.solve_trig)
+    if f.has(sp.Abs): tries.append(advanced.solve_abs)
+    if any(p.exp.has(x) and not p.base.has(x) for p in f.atoms(sp.Pow)) or any(t.has(x) for t in f.atoms(sp.exp)): tries.append(advanced.solve_exponential)
+    if any(p.exp.is_Rational and p.exp.q == 2 and p.base.has(x) for p in f.atoms(sp.Pow)): tries.append(advanced.solve_radical)
+    if any(sp.denom(sp.together(t)).has(x) for t in (eq.lhs, eq.rhs)): tries.append(advanced.solve_rational)
+    try:
+        if sp.Poly(sp.expand(f), x).degree() >= 3: tries.append(advanced.solve_polynomial)
+    except sp.PolynomialError:
+        pass
+    for fn in tries:
+        try:
+            r = fn(eq, x, problem)
+        except Exception:
+            r = None
+        if r is not None:
+            return r
+    return _generic_equation(eq, x, problem)
+
+
+def _generic_equation(eq, x, problem) -> Solution:
+    """Fallback: right answer from SymPy, but only ONE opaque step."""
+    result = sp.solveset(sp.Eq(eq.lhs, eq.rhs), x, sp.S.Reals)
+    if isinstance(result, sp.ConditionSet):
+        raise UnsupportedProblem("This equation type isn't supported yet, so no reliable answer can be given.")
+    sol = Solution(problem=problem, type="equation_generic", detailed=False)
+    sol.steps.append(make_step("solve_with_cas",
+                               "No detailed steps available for this equation type yet; solved by computer algebra.",
+                               eq, sp.sstr(result), V.eq_agrees(eq, x, result)))
+    sol.verified = sol.steps[0].verified
+    if result == sp.S.EmptySet:
+        sol.answer = sol.answer_latex = "No solution"
+    elif result == sp.S.Reals:
+        sol.answer = sol.answer_latex = "All numbers"
+    else:
+        sol.answer, sol.answer_latex = sp.sstr(result), sp.latex(result)
+    return sol
+
+
+def _simplify_expression(expr, problem) -> Solution:
+    rat = simplify_rational(expr, problem)
+    if rat is not None:
+        return rat
+    sol = Solution(problem=problem, type="simplify_expression")
+    cur = expr
+    for rule, why, fn in (("expand", "Expand brackets and multiply out.", sp.expand),
+                          ("factor", "Factor the expression.", sp.factor)):
+        nxt = fn(cur)
+        if nxt != cur and rule == "expand":
+            sol.steps.append(make_step(rule, why, cur, nxt, same_expr(cur, nxt)))
+            cur = nxt
+    final = simpler_form(cur)
+    if final is not None:
+        sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr(cur, final)))
+        cur = final
+    sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
+    sol.verified = all(s.verified for s in sol.steps)
+    return sol

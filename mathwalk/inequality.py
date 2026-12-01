@@ -1,0 +1,236 @@
+"""Inequalities: linear (flip sign when dividing by a negative) and
+polynomial / rational (factor -> critical points -> sign table -> intervals)."""
+from __future__ import annotations
+
+import re
+import sympy as sp
+
+from .models import Solution, make_step, fmt, fmt_latex, sub
+from . import verify as V
+from .parser import parse
+from .walks import ineq_sign_walk, ineq_answer_frame, ineq_const_walk
+from .walkthrough import tex_frame
+
+R = sp.S.Reals
+_OPS = {"<": sp.Lt, "<=": sp.Le, ">": sp.Gt, ">=": sp.Ge}
+_FLIP = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+_LATEX = {"<": "<", "<=": r"\le", ">": ">", ">=": r"\ge"}
+REL_RE = re.compile(r"(<=|>=|≤|≥|<|>)")
+
+
+class NotInequality(ValueError):
+    pass
+
+
+def parse_inequality(text: str):
+    parts = REL_RE.split(text.replace("≤", "<=").replace("≥", ">="))
+    if len(parts) != 3:
+        raise NotInequality("Expected exactly one inequality sign.")
+    return parse(parts[0]), parts[1], parse(parts[2])
+
+
+def _rel(l, op, r):
+    return _OPS[op](l, r, evaluate=False)
+
+
+def _truth(l, op, r, x):
+    return sp.solveset(_OPS[op](l, r), x, R)
+
+
+# ---------- set formatting ----------
+def _pieces(s):
+    if isinstance(s, sp.Union):
+        return sorted(s.args, key=lambda a: float(sp.N(a.inf if isinstance(a, sp.Interval) else min(a))))
+    return [s]
+
+
+def _end(v):
+    return "∞" if v == sp.oo else "-∞" if v == -sp.oo else fmt(v)
+
+
+def set_interval_text(s) -> str:
+    if s == sp.S.EmptySet:
+        return "No solution"
+    out = []
+    for p in _pieces(s):
+        if isinstance(p, sp.Interval):
+            out.append(f"{'(' if p.left_open else '['}{_end(p.start)}, {_end(p.end)}"
+                       f"{')' if p.right_open else ']'}")
+        else:
+            out.append("{" + ", ".join(fmt(v) for v in p) + "}")
+    return " ∪ ".join(out)
+
+
+def set_ineq_text(s, x, latex=False) -> str:
+    if s == sp.S.EmptySet:
+        return "No solution"
+    if s == R:
+        return "All real numbers"
+    v = fmt_latex(x) if latex else fmt(x)
+    f = fmt_latex if latex else fmt
+    lt = {"<": "<", "<=": r"\le" if latex else "<=", ">": ">", ">=": r"\ge" if latex else ">="}
+    out = []
+    for p in _pieces(s):
+        if isinstance(p, sp.Interval):
+            lo, hi = p.start, p.end
+            a = None if lo == -sp.oo else f"{v} {lt['>' if p.left_open else '>=']} {f(lo)}"
+            b = None if hi == sp.oo else f"{v} {lt['<' if p.right_open else '<=']} {f(hi)}"
+            out.append(" and ".join(t for t in (a, b) if t))
+        else:
+            out.append(" or ".join(f"{v} = {f(e)}" for e in p))
+    return ("   or   " if not latex else r" \quad\text{or}\quad ").join(out)
+
+
+def _sign(val):
+    val = sp.nsimplify(sp.simplify(val))
+    if val.is_positive: return 1
+    if val.is_negative: return -1
+    if val.is_zero: return 0
+    n = float(sp.N(val))
+    return 1 if n > 0 else -1 if n < 0 else 0
+
+
+def _same_sign_everywhere(f, s0, x) -> bool:
+    try:
+        return (s0 > 0 and sp.solveset(f > 0, x, R) == R) or (s0 < 0 and sp.solveset(f < 0, x, R) == R)
+    except Exception:
+        return False
+
+
+def _finish(sol, ans_set, x):
+    sol.answer = set_ineq_text(ans_set, x)
+    sol.answer_latex = set_ineq_text(ans_set, x, latex=True)
+    sol.alt_forms = [f"Interval notation: {set_interval_text(ans_set)}"]
+    sol.alt_walks = [{"title": "Solution on the number line",
+                      "frames": [ineq_answer_frame(ans_set,
+                          "There is no solution, so nothing is shaded." if ans_set == sp.S.EmptySet else
+                          "Every real number is a solution, so the whole line is shaded." if ans_set == R else
+                          f"The solution {sol.answer} drawn on the number line.")]}]
+    sol.verified = all(s.verified for s in sol.steps)
+    return sol
+
+
+# ---------- linear ----------
+def _solve_linear(l, op, r, x, truth, problem):
+    sol = Solution(problem=problem, type="linear_inequality")
+    a, b = sp.Poly(sp.expand(l - r), x).all_coeffs() if sp.degree(sp.expand(l - r), x) == 1 else (0, l - r)
+    if a == 0:     # x cancelled: true for all or none
+        ok = _OPS[op](b, 0) == sp.true
+        sol.steps.append(make_step("constant_inequality", "The variable cancels, so this is either always true or never true.",
+                                   _rel(l, op, r), _rel(b, op, 0),
+                                   verified=V.same_set(truth, R if ok else sp.S.EmptySet)))
+        return _finish(sol, R if ok else sp.S.EmptySet, x)
+    cur = _rel(l, op, r)
+    mid = _rel(a * x, op, -b)
+    if fmt(mid) != fmt(cur):
+        s = make_step("collect_terms", "Move the x-terms to the left and the numbers to the right (do the opposite operation on both sides).",
+                      cur, mid, sp.solveset(mid, x, R) == truth)
+        sol.steps.append(s)
+        cur = mid
+    if a != 1:
+        new_op = _FLIP[op] if a < 0 else op
+        end = _rel(x, new_op, -b / a)
+        why = f"Divide both sides by {fmt(a)}."
+        subs = []
+        if a < 0:
+            why += " Dividing by a negative number flips the inequality sign."
+            subs = [sub(f"{fmt(a)} is negative, so '{op}' becomes '{new_op}'.",
+                        rf"{_LATEX[op]} \;\to\; {_LATEX[new_op]}")]
+        sol.steps.append(make_step("divide_both_sides", why, cur, end,
+                                   sp.solveset(end, x, R) == truth, substeps=subs))
+    return _finish(sol, truth, x)
+
+
+# ---------- polynomial / rational ----------
+def _solve_sign_table(l, op, r, x, truth, problem):
+    sol = Solution(problem=problem, type="polynomial_inequality")
+    f = sp.together(l - r)
+    num, den = sp.fraction(f)
+    nz = sp.solveset(num, x, R)
+    dz = sp.solveset(den, x, R) if den.has(x) else sp.S.EmptySet
+    if not (nz.is_finite_set and dz.is_finite_set):
+        return None
+    cur = _rel(l, op, r)
+    if r != 0:
+        sol.steps.append(make_step("move_to_one_side", "Move everything to the left so the other side is 0.",
+                                   cur, _rel(f, op, 0), sp.solveset(_OPS[op](f, 0), x, R) == truth))
+    if den.has(x):
+        # keep it uncancelled so the denominator zero stays visible
+        fnum, fden = sp.factor(num), sp.factor(den)
+        fac = sp.Mul(fnum, sp.Pow(fden, -1, evaluate=False), evaluate=False)
+        fac_ok = (sp.simplify(sp.expand(fnum) * sp.expand(den) - sp.expand(fden) * sp.expand(num)) == 0
+                  and V.same_set(sp.solveset(fden, x, R), dz))
+    else:
+        fac = sp.factor(f)
+        fac_ok = sp.solveset(_OPS[op](fac, 0), x, R) == truth
+    if fmt(fac) != fmt(f):
+        sol.steps.append(make_step("factor", "Factor the expression; the sign can only change at its zeros.",
+                                   _rel(f, op, 0), _rel(fac, op, 0), fac_ok))
+    pts = sorted(set(nz) | set(dz), key=lambda v: float(sp.N(v)))
+    ptxt = ", ".join(f"{fmt(x)} = {fmt(p)}" for p in pts) or "none"
+    why = "Critical points (where the numerator is 0 or the denominator is 0)."
+    num2, den2 = sp.fraction(fac)
+    pts_ok = V.same_set(sp.FiniteSet(*pts), sp.Union(sp.solveset(num2, x, R),
+                                                     sp.solveset(den2, x, R) if den2.has(x) else sp.S.EmptySet))
+    sol.steps.append(make_step("critical_points", why, _rel(fac, op, 0), ptxt, pts_ok,
+                               substeps=[sub(f"Zeros of the numerator: {', '.join(fmt(p) for p in sorted(nz, key=lambda v: float(sp.N(v)))) or 'none'}"),
+                                         sub(f"Zeros of the denominator (never allowed): {', '.join(fmt(p) for p in dz) or 'none'}")]))
+    if not pts:
+        s0 = _sign(f.subs(x, 0))
+        keep = _OPS[op](s0, 0) == sp.true
+        sol.steps.append(make_step("sign_check", "There are no critical points, so the sign is the same everywhere. Test x = 0.",
+                                   fmt(f.subs(x, 0)), "positive" if s0 > 0 else "negative", _same_sign_everywhere(f, s0, x),
+                                   walk=ineq_const_walk(fmt_latex(_rel(f, op, 0)), op, x, f.subs(x, 0), s0, keep),
+                                   title="Sign check"))
+        return _finish(sol, R if keep else sp.S.EmptySet, x) if sol.steps[-1] else None
+    bounds = [-sp.oo] + pts + [sp.oo]
+    want = {"<": -1, "<=": -1, ">": 1, ">=": 1}[op]
+    subs, chosen, tests = [], [], []
+    for lo, hi in zip(bounds, bounds[1:]):
+        t = (hi - 1 if lo == -sp.oo else lo + 1 if hi == sp.oo else (lo + hi) / 2)
+        val = sp.nsimplify(sp.simplify(f.subs(x, t)))
+        sg = _sign(f.subs(x, t))
+        good = sg == want
+        tests.append((t, val, sg))
+        subs.append(sub(f"{'(' + _end(lo) + ', ' + _end(hi) + ')'}: test {fmt(x)} = {fmt(t)} → "
+                        f"{fmt(val)} ({'+' if sg > 0 else '−'}) "
+                        f"{'✓ matches' if good else '✗'}"))
+        if good:
+            chosen.append(sp.Interval.open(lo, hi))
+    extra = [p for p in nz if op in ("<=", ">=") and p not in dz]
+    result = sp.Union(*chosen, sp.FiniteSet(*extra)) if (chosen or extra) else sp.S.EmptySet
+    walk = ineq_sign_walk(fmt_latex(_rel(fac, op, 0)), op, x, pts, set(dz), tests, want, result)
+    sol.steps.append(make_step("sign_table",
+                               f"Test one number in each interval to see where the expression is {'positive' if want > 0 else 'negative'}.",
+                               ptxt, " ∪ ".join(set_interval_text(c) for c in chosen) or "no interval",
+                               V.same_set(sp.Union(*chosen) if chosen else sp.S.EmptySet,
+                                          sp.solveset(f > 0 if want > 0 else f < 0, x, R)),
+                               substeps=subs,
+                               walk=walk, title="Sign table"))
+    note = ("Because the inequality includes '=', keep the zeros of the numerator (square brackets); "
+            "never include a value that makes the denominator 0." if op in ("<=", ">=") else
+            "The inequality is strict, so the endpoints are not included (round brackets).")
+    sol.steps.append(make_step("write_answer", note, " ∪ ".join(set_interval_text(c) for c in chosen) or "no interval",
+                               set_interval_text(result), result == truth,
+                               walk=[ineq_answer_frame(result, note),
+                                     tex_frame(set_ineq_text(result, x, latex=True), f"In inequality form: {set_ineq_text(result, x)}.")],
+                               title="Write the answer"))
+    return _finish(sol, result, x)
+
+
+def solve_inequality(l, op, r, x, problem) -> Solution:
+    truth = _truth(l, op, r, x)
+    try:
+        deg = sp.Poly(sp.expand(sp.together(l - r)), x).degree() if not sp.denom(sp.together(l - r)).has(x) else None
+    except sp.PolynomialError:
+        deg = None
+    if deg is not None and deg <= 1:
+        return _solve_linear(l, op, r, x, truth, problem)
+    sol = _solve_sign_table(l, op, r, x, truth, problem)
+    if sol is not None:
+        return sol
+    sol = Solution(problem=problem, type="inequality_generic", detailed=False)
+    sol.steps.append(make_step("solve_with_cas", "No detailed steps for this inequality type yet; solved by computer algebra.",
+                               _rel(l, op, r), set_interval_text(truth),
+                               V.ineq_agrees(_OPS[op], l, r, x, truth)))
+    return _finish(sol, truth, x)

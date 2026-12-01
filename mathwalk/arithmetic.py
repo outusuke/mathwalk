@@ -1,0 +1,462 @@
+"""Step-by-step evaluation of numeric expressions (order of operations)."""
+from __future__ import annotations
+
+from math import gcd
+
+import math
+import sympy as sp
+
+from .models import Solution, make_step, fmt, fmt_latex, sub, decimal_mode, _DEC
+from .parser import parse, has_decimals
+from . import walkthrough as wt
+
+
+def _is_num(n) -> bool:
+    """A number literal, including a written negative like -3."""
+    return n.is_Number or (n.is_Mul and len(n.args) == 2 and n.args[0] == -1 and n.args[1].is_Number)
+
+
+def _evaluable(node, parent) -> bool:
+    if node.is_Atom or _is_num(node):
+        return False
+    if node.is_Pow and node.exp == -1 and parent is not None and parent.is_Mul:
+        return False  # evaluate "6 ÷ 3" as one step, not "3^-1" first
+    try:
+        if node.doit() == node:      # e.g. sqrt(2): nothing left to evaluate
+            return False
+    except Exception:
+        pass
+    for a in node.args:
+        ok = _is_num(a) or (node.is_Mul and a.is_Pow and a.exp == -1 and _is_num(a.base))
+        if not ok:
+            return False
+    return True
+
+
+def _norm(node):
+    """-1*5 -> -5 ; a/b already in lowest terms -> a fraction literal (not a step)."""
+    if node.is_Atom:
+        return node
+    node = node.func(*[_norm(a) for a in node.args], evaluate=False)
+    if node.is_Mul and len(node.args) == 2:
+        a, b = node.args
+        if a == -1 and b.is_Number:
+            return -b
+        if (a.is_Integer and b.is_Pow and b.exp == -1 and b.base.is_Integer and b.base > 0
+                and gcd(int(a), int(b.base)) == 1):          # 7/-2 is not "already simple": its minus sign needs a step
+            return sp.Rational(a, b.base)
+    return node
+
+
+def _find(node, parent=None, path=()):
+    """Deepest-leftmost evaluable sub-expression -> (path, node)."""
+    for i, child in enumerate(node.args):
+        hit = _find(child, node, path + (i,))
+        if hit:
+            return hit
+    return (path, node) if _evaluable(node, parent) else None
+
+
+def _replace(node, path, value):
+    if not path:
+        return value
+    args = list(node.args)
+    args[path[0]] = _replace(args[path[0]], path[1:], value)
+    return node.func(*args, evaluate=False)
+
+
+
+def _fac(n: int) -> str:
+    f = sp.factorint(n)
+    return "·".join("·".join([str(p)] * e) for p, e in sorted(f.items())) if n > 1 else str(n)
+
+
+def _signed_args(node):
+    """sympy flattens -24/-6 to Mul(-1, 24, 1/-6); give the minus sign back to the first number: (-24, 1/-6)."""
+    args = node.args
+    if node.is_Mul and len(args) >= 3 and args[0] == -1 and args[1].is_Number:
+        return (-args[1], *args[2:])
+    return args
+
+
+def _sign_text(a, b, what: str) -> str:
+    if (a < 0) != (b < 0):
+        return f"The numbers have different signs, so the {what} is negative."
+    return f"The numbers have the same sign, so the {what} is positive."
+
+
+def _division(a: int, b: int):
+    if a == 0 or b == 0:
+        return []
+    if a < 0 or b < 0:
+        neg = (a < 0) != (b < 0)
+        A, B = abs(a), abs(b)
+        head = [sub(_sign_text(a, b, "quotient") + f" Divide without the signs: {A} ÷ {B}.")]
+        tail = _division(A, B)
+        if neg:
+            left = f"{a}/({b})" if b < 0 else f"{a}/{b}"
+            tail = tail + [sub(f"Put the negative sign back: {left} = -({A}/{B})" + (f" = -{A // B}." if A % B == 0 else "."))]
+        return head + tail
+    g, out = gcd(a, b), []
+    if g > 1:
+        out.append(sub(f"Find the greatest common factor of {a} and {b}: {a} = {_fac(a)} and {b} = {_fac(b)}, so the GCF is {g}."))
+        out.append(sub(f"Divide the numerator and the denominator by {g}: {a}/{b} = ({a}÷{g})/({b}÷{g}) = {a//g}/{b//g}."))
+    p, q = a // g, b // g
+    if q == 1:
+        out.append(sub(f"Check: {p} × {b} = {a}."))
+    elif p > q:
+        w, r = divmod(p, q)
+        out.append(sub(f"As a mixed number: {p}/{q} = {w} and {r}/{q}  (since {q} × {w} + {r} = {p})."))
+    return out
+
+
+def _digits_split(n: int):
+    return [int(d) * 10 ** i for i, d in enumerate(reversed(str(n))) if d != "0"]
+
+
+def _multiplication(a: int, b: int):
+    sign = -1 if (a < 0) != (b < 0) else 1
+    if a == 0 or b == 0:
+        return []
+    a, b = abs(a), abs(b)
+    if max(a, b) < 10:                       # single digits: no layout, but the sign rule is worth a line
+        return [sub(_sign_text(sign * a, b, "product") + f" {a} × {b} = {a * b}, so the answer is {sign * a * b}.")] if sign < 0 else []
+    big, small = max(a, b), min(a, b)
+    parts = _digits_split(small)
+    if len(parts) == 1:               # e.g. 47 x 3  -> split the bigger number
+        big, small = small, big       # multiply the single "digit part" by pieces of the other
+        parts = _digits_split(small)
+        big, small = small, big
+        pieces = _digits_split(max(a, b))
+        mult = min(a, b)
+        rows = [f"{pc}×{mult}" for pc in pieces]
+        vals = [pc * mult for pc in pieces]
+        head = f"Split {max(a, b)} by place value: {max(a, b)} = " + " + ".join(map(str, pieces))
+    else:
+        rows = [f"{big}×{pt}" for pt in parts]
+        vals = [big * pt for pt in parts]
+        head = f"Split {small} by place value: {small} = " + " + ".join(map(str, parts))
+    out = [sub(head + "."),
+           sub(f"{a}×{b} = " + " + ".join(rows) + " = " + " + ".join(map(str, vals)) + "."),
+           sub(f"Add the partial products: {' + '.join(map(str, vals))} = {sum(vals)}" +
+               (f", then apply the negative sign: {sign * sum(vals)}." if sign < 0 else "."))]
+    return out
+
+
+def _power(base: int, e: int):
+    b = f"({base})" if base < 0 else str(base)
+    return [sub(f"{b}^{e} means {b} multiplied by itself {e} times: " + "·".join([b] * e) + f" = {int(base) ** e}.")]
+
+
+def _fraction_add(args, value):
+    fr = [sp.Rational(a) for a in args]
+    L = int(sp.ilcm(*[f.q for f in fr]))
+    out = [sub(f"Find the least common denominator of {', '.join(map(str, sorted({f.q for f in fr})))}: {L}.")]
+    nums = [int(f.p) * (L // int(f.q)) for f in fr]
+    out.append(sub("Rewrite each number with denominator " + f"{L}: " +
+                   ", ".join(f"{f.p}/{f.q} = {n}/{L}" if f.q != 1 else f"{f.p} = {n}/{L}" for f, n in zip(fr, nums)) + "."))
+    tot = sum(nums)
+    out.append(sub("Add the numerators: " + " + ".join(f"({n})" if n < 0 else str(n) for n in nums) +
+                   f" = {tot}, so the sum is {tot}/{L}."))
+    if L > 1 and gcd(abs(tot), L) > 1:
+        out.append(sub(f"Simplify by dividing top and bottom by {gcd(abs(tot), L)}: {tot}/{L} = {value}."))
+    return out
+
+
+def _fraction_mul(args, value):
+    fr = [sp.Rational(a) for a in args]
+    N, D = 1, 1
+    for f in fr:
+        N, D = N * int(f.p), D * int(f.q)
+    out = [sub("Multiply the numerators together and the denominators together: " +
+               " × ".join(f"{f.p}/{f.q}" for f in fr) + f" = {N}/{D}.")]
+    if D != 1 and gcd(abs(N), D) > 1:
+        out.append(sub(f"Simplify by dividing top and bottom by {gcd(abs(N), D)}: {N}/{D} = {value}."))
+    return out
+
+
+def _terminating(args) -> bool:
+    return all(a.is_Rational and wt.places_of(a) is not None for a in args)
+
+
+def _scaled(args):
+    """(dp, [a·10^dp, ...]) for terminating decimals, else None."""
+    if not _terminating(args):
+        return None
+    dp = max(wt.places_of(a) for a in args)
+    return dp, [int(a * 10 ** dp) for a in args]
+
+
+def _is_decimal_op(args) -> bool:
+    return _terminating(args) and any(not a.is_Integer for a in args)
+
+
+def _decimal_op(node, args):
+    """('add' | 'mul' | 'div', operands) when the node is a sum, or one product / quotient, of terminating decimals
+    with at least one non-whole number; else None."""
+    if node.is_Add and len(args) >= 2 and _is_decimal_op(args):
+        return "add", list(args)
+    if node.is_Mul and len(args) == 2:
+        if args[1].is_Pow and args[1].exp == -1:
+            ops = [args[0], args[1].base]
+            return ("div", ops) if _is_decimal_op(ops) else None
+        if _is_decimal_op(args):
+            return "mul", list(args)
+    return None
+
+
+def _decimal_substeps(kind, ops, value):
+    """Text steps for + - × ÷ on decimals (the visual pages are built in _walk)."""
+    S = wt.dec_str
+    if kind == "add":
+        dp, ints = _scaled(ops)
+        pl = f"{dp} decimal place{'s' if dp != 1 else ''}"
+        names = " + ".join(wt.scaled_str(i, dp) if i >= 0 else f"({wt.scaled_str(i, dp)})" for i in ints)
+        out = [sub(f"Line up the decimal points and write zeros at the end so that every number has {pl}: {names}.")]
+        neg = [i < 0 for i in ints]
+        if len(ints) == 2 and neg[0] != neg[1]:
+            p, q = sorted((abs(i) for i in ints), reverse=True)
+            big_neg = ints[0] < 0 if abs(ints[0]) > abs(ints[1]) else ints[1] < 0
+            out.append(sub(f"The signs are different, so subtract the smaller number from the bigger one as whole numbers: "
+                           f"{p} − {q} = {p - q}, and keep the sign of the bigger number ({'negative' if big_neg else 'positive'})."))
+        elif all(neg):
+            out.append(sub(f"Both numbers are negative: add them without their signs, {' + '.join(str(abs(i)) for i in ints)} = "
+                           f"{abs(sum(ints))}, and the sum is negative."))
+        else:
+            out.append(sub(f"Add them as whole numbers: {' + '.join(str(i) for i in ints)} = {sum(ints)}."))
+        out.append(sub(f"Put the decimal point back, {dp} place{'s' if dp != 1 else ''} from the right: {S(value)}."))
+        return out
+    a, b = ops
+    if kind == "div":
+        m = max(wt.places_of(a), wt.places_of(b))
+        A, B = int(abs(a) * 10 ** m), int(abs(b) * 10 ** m)
+        out = []
+        if a < 0 or b < 0:
+            out.append(sub(_sign_text(a, b, "quotient") + " Divide the numbers without their signs."))
+        out.append(sub(f"Move the decimal point {m} place{'s' if m != 1 else ''} to the right in both numbers: "
+                       f"{S(abs(a))} ÷ {S(abs(b))} = {A} ÷ {B}."))
+        out.append(sub(f"Divide: {A} ÷ {B} = {S(abs(value)) or f'{abs(value).p}/{abs(value).q}'}."))
+        if value < 0:
+            out.append(sub(f"Put the negative sign back: {S(value) or value}."))
+        return out
+    ka, kb = wt.places_of(a), wt.places_of(b)
+    ia, ib = int(abs(a) * 10 ** ka), int(abs(b) * 10 ** kb)
+    k = ka + kb
+    out = []
+    if a < 0 or b < 0:
+        out.append(sub(_sign_text(a, b, "product") + " Multiply the numbers without their signs."))
+    out += [sub(f"Ignore the decimal points and multiply the whole numbers: {ia} × {ib} = {ia * ib}."),
+            sub(f"Count the decimal places: {ka} + {kb} = {k}, so the answer has {k} decimal place{'s' if k != 1 else ''}."),
+            sub(f"Put the decimal point {k} place{'s' if k != 1 else ''} from the right in {ia * ib}: {S(abs(value))}."
+                + (f" The answer is negative: {S(value)}." if value < 0 else ""))]
+    return out
+
+
+def _substeps(node, value):
+    args = _signed_args(node)
+    dec = _decimal_op(node, args)
+    if dec:
+        return _decimal_substeps(*dec, value)
+    if node.is_Mul and len(args) == 2 and args[1].is_Pow and args[1].exp == -1 \
+            and args[0].is_Integer and args[1].base.is_Integer:
+        return _division(int(args[0]), int(args[1].base))
+    if node.is_Mul and len(args) == 2 and all(a.is_Integer for a in args):
+        return _multiplication(int(args[0]), int(args[1]))
+    if node.is_Pow and args[0].is_Integer and args[1].is_Integer and 2 <= args[1] <= 6:
+        return _power(int(args[0]), int(args[1]))
+    if all(a.is_Rational for a in args) and any(not a.is_Integer for a in args):
+        if node.is_Add:
+            return _fraction_add(args, value)
+        if node.is_Mul:
+            return _fraction_mul(args, value)
+    return []
+
+
+def _flat_fraction_product(node):
+    """2/3*3/4 is one flat product (2 · 3 · 1/3 · 1/4) -> (2/3, 3/4); None for anything else."""
+    if _DEC.get() or not node.is_Mul:
+        return None
+    nums = [x for x in node.args if x.is_Integer and x > 0]
+    dens = [x.base for x in node.args if x.is_Pow and x.exp == -1 and x.base.is_Integer and x.base > 1]
+    if len(dens) != 2 or len(nums) > 2 or len(nums) + len(dens) != len(node.args):
+        return None
+    nums = sorted(nums) + [sp.Integer(1)] * (2 - len(nums))
+    d1, d2 = sorted(dens)
+    for n1, n2 in ((nums[0], nums[1]), (nums[1], nums[0])):       # keep both fractions in lowest terms (sympy would reduce 2/4)
+        if math.gcd(int(n1), int(d1)) == 1 and math.gcd(int(n2), int(d2)) == 1:
+            return sp.Rational(n1, d1), sp.Rational(n2, d2)
+    return None
+
+
+def _walk(node, value):
+    """Visual frames (columns / long division) for one operation on whole numbers or decimals -> (title, frames)."""
+    try:
+        args = _signed_args(node)
+        if not _DEC.get() and all(x.is_Rational for x in args) and any(not x.is_Integer for x in args):
+            if node.is_Add and len(args) == 2:                 # typed as fractions: bars, not decimal columns
+                for x, y in (args, args[::-1]):
+                    fr = wt.fraction_addsub(x, y)
+                    if fr:
+                        return ("Subtract the fractions" if y < 0 else "Add the fractions"), fr
+            if node.is_Mul and len(args) == 2:
+                fr = wt.fraction_mul(*args)
+                if fr:
+                    return "Multiply the fractions", fr
+        pair = _flat_fraction_product(node)
+        if pair:
+            fr = wt.fraction_mul(*pair)
+            if fr:
+                return "Multiply the fractions", fr
+        if node.is_Add and len(args) >= 2 and _terminating(args):
+            dp, ints = _scaled(args)
+            origs = [wt.places_of(a) for a in args]
+            if dp == 0 and max(abs(i) for i in ints) < 10:
+                return "", []
+            if all(i >= 0 for i in ints):
+                return "Add the numbers", wt.column_add(ints, "", dp, origs)
+            if len(ints) == 2 and all(i <= 0 for i in ints):
+                return "Add the numbers", wt.column_add([-i for i in ints], "Both numbers are negative, so the sum is negative.", dp, origs)
+            if len(ints) == 2:
+                (p, op), (q, oq) = sorted(zip(ints, origs), reverse=True)      # p > 0 > q
+                q = -q
+                if p >= q:
+                    return "Subtract the numbers", wt.column_sub(p, q, "", dp, [op, oq])
+                return "Subtract the numbers", wt.column_sub(q, p, "The negative number is bigger, so the answer is negative.", dp, [oq, op], neg=True)
+        if node.is_Mul and len(args) == 2 and all(a.is_Integer for a in args):
+            a, b = int(args[0]), int(args[1])
+            big, small = max(abs(a), abs(b)), min(abs(a), abs(b))
+            if big >= 10 and small >= 2:
+                note = "One number is negative, so the product is negative." if (a < 0) != (b < 0) else ""
+                return "Multiply the numbers", wt.column_mul(abs(a), abs(b), note)
+        if node.is_Mul and len(args) == 2 and args[1].is_Pow and args[1].exp == -1 \
+                and args[0].is_Integer and args[1].base.is_Integer:
+            a, b = int(args[0]), int(args[1].base)
+            if a != 0 and abs(b) >= 2 and value.is_Integer and (abs(a) >= 100 or abs(b) >= 10):
+                frames = wt.long_division(abs(a), abs(b))["frames"]
+                if a < 0 or b < 0:                     # divide the absolute values, then say what the sign is
+                    frames = [wt.sign_frame(str(a), str(b), r"\div ", (a < 0) != (b < 0), "quotient"), *frames]
+                return "Divide the numbers", frames
+        dec = _decimal_op(node, args)
+        if dec and dec[0] == "mul" and all(a != 0 for a in dec[1]):
+            return "Multiply the numbers", wt.decimal_mul(*dec[1])
+        if dec and dec[0] == "div" and dec[1][0] != 0:
+            return "Divide the numbers", wt.decimal_div(*dec[1])
+    except Exception:
+        pass
+    return "", []
+
+
+def _alt_forms(v, dec=False):
+    if not (v.is_Rational and not v.is_Integer):
+        return []
+    mixed = []
+    if abs(v.p) > v.q:
+        w, r = divmod(abs(int(v.p)), int(v.q))
+        mixed = [f"Mixed number: {'-' if v < 0 else ''}{w} and {r}/{v.q}"]
+    if dec and wt.places_of(v) is not None:       # the answer is already a decimal: offer the fraction
+        return [f"Fraction form: {v.p}/{v.q}", *mixed]
+    return [f"Decimal form: {float(v):.6g}", *mixed]
+
+
+_RULE_NAMES = {
+    sp.Add: ("add", "Add/subtract"), sp.Mul: ("multiply", "Multiply/divide"), sp.Pow: ("power", "Evaluate the power"),
+}
+
+
+def _decimal_walk(sol, truth, dec=False):
+    """A bare fraction like 288/11 has no operations to show; give it a long-division step.
+    For any other non-integer result, offer the decimal form as an extra pager. A minus sign is set aside first."""
+    if not (truth.is_Rational and not truth.is_Integer):
+        return
+    if dec and wt.places_of(truth) is not None:      # typed as decimals and the answer ends: the steps above already did the work
+        return
+    neg = truth < 0
+    p, q = abs(int(truth.p)), int(truth.q)
+    if not (p >= 10 or q >= 7):
+        return
+    res = wt.long_division(p, q)
+    frames = list(res["frames"])
+    text = f"{truth.p}/{truth.q}"
+    cont = None
+    if not sol.steps and res["int_end"] is not None:      # beginners: stop at "26 remainder 2", decimals are optional
+        cont = frames[res["int_end"]:]
+        frames = frames[:res["int_end"]] + [res["rem_frame"]]
+    if neg:
+        frames.insert(0, wt.sign_frame(str(-p), str(q), r"\div ", True, "quotient"))
+    ok = (res["value"] == abs(truth)) if res["exact"] else abs(res["value"] - sp.Rational(p, q).__float__()) < 1e-5
+    if res["exact"] and "(" in res["plain"]:
+        sol.alt_forms.append(f"Repeating decimal: {'-' if neg else ''}{res['plain']}")
+    if not sol.steps:
+        st = make_step("long_division", f"Divide {p} by {q} with long division to write {text} as a decimal.",
+                       text, ("-" if neg else "") + res["plain"], ok, walk=frames, title="Divide the numbers")
+        st.before_latex, st.after_latex = rf"\frac{{{truth.p}}}{{{q}}}", ("-" if neg else "") + res["latex"]
+        st.before_hl = st.after_hl = ""
+        if st.walk[-1]["kind"] == "tex":              # the outro was built from plain text; use the typeset decimal
+            st.walk[-1]["latex"] = (rf"{'-' if neg else ''}{p // q}\ \text{{remainder}}\ {p % q}" if cont else st.after_latex)
+        sol.steps.append(st)
+        if cont:
+            sol.alt_walks.append({"title": "Continue with decimals", "frames": cont})
+    else:
+        sol.alt_walks.append({"title": f"Decimal form of {text}", "frames": frames})
+
+
+def solve_arithmetic(problem: str) -> Solution:
+    """Numbers typed with a decimal point (12.5, 0.12) are parsed as exact Rationals and everything is shown as decimals."""
+    dec = has_decimals(problem)
+    with decimal_mode(dec):
+        return _solve_arithmetic(problem, dec)
+
+
+def _solve_arithmetic(problem: str, dec: bool) -> Solution:
+    expr = _norm(parse(problem, evaluate=False, exact=dec))
+    truth = parse(problem, evaluate=True, exact=dec)
+    sol = Solution(problem=problem, type="arithmetic")
+    cur = expr
+    for _ in range(200):
+        hit = _find(cur)
+        if not hit:
+            break
+        path, node = hit
+        value = node.doit()
+        nxt = _norm(_replace(cur, path, value))
+        rule, label = _RULE_NAMES.get(node.func, ("evaluate", "Evaluate"))
+        if node.is_Mul and any(a.is_Pow and a.exp == -1 for a in node.args):
+            sa = _signed_args(node)
+            neg_denominator = any(x.is_Pow and x.exp == -1 and x.base.is_Number and x.base < 0 for x in sa)
+            plain_div = value.is_Integer or neg_denominator or _decimal_op(node, sa) is not None
+            rule, label = "divide", ("Divide" if plain_div else "Simplify the fraction")
+        elif node.is_Mul:
+            rule, label = "multiply", "Multiply"
+        if node.is_Pow and node.exp == sp.Rational(1, 2) and not value.is_Rational:
+            k = max(f for f in range(int(sp.sqrt(node.base)), 0, -1) if node.base % (f * f) == 0)
+            rule = "simplify_radical"
+            label = (f"Simplify the root: take out the perfect square {k*k} (since {fmt(node.base)} = {k*k}·{node.base // (k*k)})"
+                     if k > 1 else "Simplify the root")
+        wtitle, wframes = _walk(node, value)
+        pair = _flat_fraction_product(node) if wtitle == "Multiply the fractions" else None
+        if pair:                                  # say "2/3 × 3/4", not "2*3/(3*4)"
+            p1, p2 = pair
+            rule, label = "multiply", "Multiply the fractions"
+            text = f"{label}: {p1.p}/{p1.q} × {p2.p}/{p2.q} = {fmt(value)}."
+            tex_before = rf"\frac{{{p1.p}}}{{{p1.q}}} \cdot \frac{{{p2.p}}}{{{p2.q}}}"
+        else:
+            text, tex_before = f"{label}: {fmt(node, ordered=False)} = {fmt(value)}.", None
+        st = make_step(
+            rule, text, cur, nxt, verified=sp.simplify(nxt.doit() - truth) == 0, ordered=False,
+            substeps=_substeps(node, value), walk=wframes, title=wtitle)
+        if tex_before:
+            st.before_latex, st.before_hl = tex_before, ""
+            if st.walk and st.walk[0]["kind"] == "tex":
+                st.walk[0]["latex"] = tex_before
+        sol.steps.append(st)
+        cur = nxt
+    final = sp.nsimplify(truth) if truth.is_Float else truth
+    if sp.simplify(cur.doit() - truth) == 0 and fmt(cur.doit()) != fmt(final):
+        sol.steps.append(make_step("combine_like_terms", "Combine like terms (add the coefficients of the same root).",
+                                   cur, final, sp.simplify(cur.doit() - final) == 0, ordered=False))
+        cur = final
+    sol.answer, sol.answer_latex = fmt(final), fmt_latex(final)
+    sol.alt_forms = _alt_forms(truth, dec)
+    _decimal_walk(sol, truth, dec)
+    sol.verified = all(s.verified for s in sol.steps) and sp.simplify(cur.doit() - truth) == 0
+    return sol

@@ -1,0 +1,133 @@
+import random
+from fractions import Fraction
+
+from mathwalk import solve
+from mathwalk.walkthrough import column_add, column_mul, column_sub, long_division
+
+
+def row_value(frame, r):
+    cells = sorted((c["c"], c["t"]) for c in frame["cells"] if c["r"] == r)
+    return "".join(t for _, t in cells)
+
+
+def test_long_division_matches_screenshot_flow():
+    r = long_division(288, 11)
+    f0 = r["frames"][0]
+    assert f0["callout"]["text"] == "28 : 11 = 2" and "smallest number" in f0["caption"]
+    assert r["plain"] == "26.(18)" and r["value"] == Fraction(288, 11)
+
+
+def test_long_division_random_values_are_exact():
+    rnd = random.Random(1)
+    for _ in range(500):
+        a, b = rnd.randint(1, 99999), rnd.randint(2, 999)
+        r = long_division(a, b)
+        if r["exact"]:
+            assert r["value"] == Fraction(a, b), (a, b)
+        else:
+            assert abs(r["value"] - Fraction(a, b)) < Fraction(1, 10 ** 6)
+        assert all(f["caption"] for f in r["frames"])
+
+
+def test_column_methods_write_the_right_result():
+    rnd = random.Random(2)
+    for _ in range(300):
+        a, b = rnd.randint(10, 99999), rnd.randint(10, 99999)
+        assert row_value(column_add([a, b])[-1], 3) == str(a + b)
+        hi, lo = max(a, b), min(a, b)
+        assert row_value(column_sub(hi, lo)[-1], 3).lstrip() == str(hi - lo)
+        a, b = rnd.randint(10, 9999), rnd.randint(2, 99)
+        fr = column_mul(a, b)
+        if fr:
+            res_rows = [r for r in range(1, 12) if row_value(fr[-1], r) == str(a * b)]
+            assert res_rows, (a, b)
+
+
+def test_borrow_across_zeros():
+    fr = column_sub(1000, 457)
+    assert any("borrow" in f["caption"] for f in fr) and row_value(fr[-1], 3) == "543"
+
+
+def test_bare_fraction_gets_long_division_step():
+    sol = solve("288/11")
+    assert sol.verified and sol.steps[0].rule == "long_division" and sol.steps[0].title == "Divide the numbers"
+    assert sol.steps[0].walk[1]["callout"]["text"] == "28 : 11 = 2"
+    assert any("26.(18)" in t for t in sol.alt_forms)
+
+
+def test_integer_operations_get_visual_pages():
+    for q, title in [("1234+5678", "Add the numbers"), ("1000-457", "Subtract the numbers"),
+                     ("47*23", "Multiply the numbers"), ("144/12", "Divide the numbers")]:
+        st = solve(q).steps[0]
+        assert st.title == title and any(f["kind"] == "grid" for f in st.walk), q
+
+
+def test_every_step_has_a_pager():
+    for q in ["2x+3=11", "x^2-5x+6=0", "d/dx x^2*sin(x)", "x+y=5, x-y=1", "integrate cos(3x)", "lim x->0 sin(x)/x"]:
+        for st in solve(q).steps:
+            assert len(st.walk) >= 2 and st.title and all(f["caption"] for f in st.walk), (q, st.rule)
+
+
+def test_linear_balance_method_and_check_pages():
+    sol = solve("2x+3=11")
+    assert sol.steps[0].walk[1]["latex"].count("hl-new") == 2          # "-3" written under both sides
+    chk = sol.steps[-1].walk
+    assert "checkmark" in chk[-1]["latex"] and "Replace x" in chk[0]["caption"]
+
+
+def test_decimal_pager_for_fraction_results():
+    sol = solve("2/3+3/4*5")
+    assert sol.alt_walks and "Decimal form" in sol.alt_walks[0]["title"]
+
+
+def _tex(sol, rule):
+    return [f["latex"] for st in sol.steps if st.rule == rule for f in st.walk if f["kind"] == "tex"]
+
+
+def test_quadratic_factor_pages_show_pair_search():
+    t = _tex(solve("x^2-5x+6=0"), "factor")
+    assert any("\\times" in x and "checkmark" in x for x in t)       # table of pairs with the hit marked
+    t = _tex(solve("2x^2+7x+3=0"), "factor")
+    assert len(t) >= 5                                               # a*c method: split, group, factor
+
+
+def test_quadratic_formula_pages():
+    sol = solve("x^2-2x-1=0")
+    assert "\\frac{-b \\pm \\sqrt{D}}{2a}" in _tex(sol, "quadratic_formula")[0]
+    assert len(sol.steps[2].walk) >= 3 and len(sol.steps[-1].walk) == 4        # roots + check per root
+
+
+def test_system_pages():
+    sol = solve("3x+2y=16, 5x-4y=6")
+    assert any("hline" in x for x in _tex(sol, "add_equations"))
+    sol = solve("x+y=5, x-y=1")
+    assert any("hl-new" in x for x in _tex(sol, "substitute"))
+    assert len(sol.steps[-1].walk) == 4
+
+
+def test_divide_is_two_pages_explain_then_write():
+    fr = long_division(288, 11)["frames"]
+    a, b = fr[0], fr[1]
+    assert a["callout"]["text"] == b["callout"]["text"] == "28 : 11 = 2"
+    assert not [c for c in a["cells"] if c["r"] == 0]                       # nothing written in the answer line yet
+    assert b["caption"] == "Write the result in the answer line"
+    assert b["callout"]["res"] == "2" and b["callout"]["link"] == {"r": 0, "c": 4}
+    q = [c for c in b["cells"] if c["r"] == 0]
+    assert len(q) == 1 and q[0]["t"] == "2" and "res" in q[0]["k"].split()
+    assert not any("res" in c["k"].split() for c in fr[2]["cells"])        # the teal chip is only for the write page
+
+
+def test_every_divide_page_pair_and_no_intro():
+    fr = long_division(288, 11)["frames"]
+    explain = [f for f in fr if f["callout"] and ":" in f["callout"]["text"]]
+    write = [f for f in fr if f["caption"] == "Write the result in the answer line"]
+    assert len(explain) == len(write) * 2 and all(f["callout"].get("link") for f in write)
+    sol = solve("288/11")
+    walk = sol.steps[0].walk
+    assert walk[0]["kind"] == "grid" and walk[-1]["kind"] == "tex"          # opens on the division, ends with the result
+
+
+def test_decimal_point_and_zero_share_one_page():
+    fr = long_division(288, 11)["frames"]
+    caps = [f["caption"] for f in fr]
+    assert sum("decimal point" in c for c in caps) == 1 and not any(c == "Bring down a zero" for c in caps)

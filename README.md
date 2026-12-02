@@ -89,7 +89,8 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Steps are checked exactly where possible: equations by solution set, linear systems by row reduction, integral steps by identities on the integrand, and limits against SymPy's limit. Integral answers are also differentiated back.
 - Trig answers with `n` are tested for a range of `n` and against SymPy on [0, 2π). They are not proven for every integer.
 - The "solved by SymPy" fallbacks (`detailed: false`) are only sampled at many points. A sampled check can miss a root between points. A generic system answer is only substituted back, so a missed solution goes unnoticed.
-- SymPy gives an incomplete answer for periodic inequalities such as `sin(x) > 0`. The sampled check catches it and marks the result unverified.
+- Trig inequalities: one `sin`, `cos` or `tan` of a linear argument compared with a number, such as `sin(x) > 1/2` or `2cos(3x-1) <= 1`. The answer is one period plus `n` periods. Other shapes, such as `sin(x)^2 > 1/4` or `sin(x) > cos(x)`, raise `UnsupportedProblem`.
+- Those answers are proved with exact arithmetic: the roots in one period, one exactly evaluated point per arc, and the period identity. The proof relies on sin and cos being monotone on two arcs per period, and tan between poles. SymPy's own solver gives one period only, and is wrong for tan even there, so it is not used. If a check can't decide, the problem is refused.
 - Fraction bars need a common denominator of 12 or less.
 
 ## License

@@ -48,8 +48,7 @@ def test_undecidable_means_false_not_true():
 
 def test_sampled_checks_catch_incomplete_answers():
     # SymPy returns only (0, pi) for sin(x) > 0, which is incomplete
-    s = solve("sin(x)>0")
-    assert not s.verified
+    assert not V.ineq_agrees(sp.Gt, sp.sin(x), sp.Integer(0), x, sp.Interval.open(0, sp.pi))
     assert V.ineq_agrees(sp.Gt, sp.Integer(2) * x, sp.Integer(4), x, sp.Interval.open(2, sp.oo))
     assert not V.ineq_agrees(sp.Gt, sp.Integer(2) * x, sp.Integer(4), x, sp.Interval.open(3, sp.oo))
 
@@ -84,6 +83,7 @@ PROBLEMS = [
     "2x+3<11", "-2x+4>=10", "x+1>x", "x^2-4>0", "(x-1)/(x+2)<=0", "(x^2-4)/(x-2)>=0", "x/(x^2-4)<=0",
     "d/dx x^2*sin(x)", "integrate x^2 from 0 to 1", "lim x->2 (x^2-4)/(x-2)", "(x^2-4)/(x-2)",
     "288/11", "1/2+1/3", "12.5/2.5",
+    "sin(x)>0", "cos(2x-1)<=1/2", "tan(x)>1",
     "lim x->0 1/x^2", "lim x->0 1/x", "lim x->oo (3x^2+1)/(x^2-5)", "lim x->0 sin(x)/x",
     "integrate x/(x^2+1)", "integrate x^2 sin(x)", "integrate 2x*cos(x^2)", "integrate sin(x) from 0 to pi",
 ]

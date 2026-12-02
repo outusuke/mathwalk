@@ -229,3 +229,135 @@ def limit_agrees(f, x, a, d, value) -> bool:
         return True
     except Exception:
         return False
+
+
+TRIG_PERIOD = {sp.sin: 2 * sp.pi, sp.cos: 2 * sp.pi, sp.tan: sp.pi}
+_FLIP = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+
+
+def exact_sign(e):
+    """1, -1 or 0. None when SymPy can't settle the sign exactly."""
+    try:
+        e = sp.sympify(e)
+        for z in (e, sp.simplify(e)):
+            if z.is_zero:
+                return 0
+            if z.is_positive:
+                return 1
+            if z.is_negative:
+                return -1
+    except Exception:
+        pass
+    return None
+
+
+def _cmp(p, q) -> int:
+    s = exact_sign(q - p)
+    if s is None:
+        raise ValueError("undecided")
+    return s
+
+
+def _trig_test_points(fn, c):
+    # points where fn is known exactly: +-1 for sin and cos, c +- 1 for tan
+    if fn is sp.sin:
+        return [sp.pi / 2 + k * sp.pi for k in range(-3, 8)]
+    if fn is sp.cos:
+        return [k * sp.pi for k in range(-3, 9)]
+    return [sp.atan(c + d) + k * sp.pi for k in range(-2, 4) for d in (1, -1)]
+
+
+def trig_arcs(fn, c):
+    """One period of fn(u) = c for fn = sin, cos or tan, from the unit circle. Gives the window start s,
+    the roots in [s, s + period), the poles of tan, and for each arc between them a test point with the
+    exact sign of fn - c. None if anything can't be decided exactly."""
+    try:
+        P = TRIG_PERIOD[fn]
+        c = sp.sympify(c)
+        if c.free_symbols or c.is_real is False:
+            return None
+        if fn is sp.tan:
+            s = sp.atan(c)
+            roots, poles = [s], [sp.pi / 2]
+        else:
+            above, below = exact_sign(c - 1), exact_sign(c + 1)
+            if above is None or below is None:
+                return None
+            poles = []
+            if above > 0 or below < 0:      # |c| > 1 is outside the range [-1, 1] of sin and cos
+                s, roots = sp.S.Zero, []
+            else:
+                s = sp.asin(c) if fn is sp.sin else sp.acos(c)
+                second = sp.pi - s if fn is sp.sin else 2 * sp.pi - s
+                roots = [s] if sp.simplify((second - s) / P) in (0, 1) else [s, second]
+        edges = [s] + [q for q in roots + poles if q != s] + [s + P]
+        if any(_cmp(p, q) != 1 for p, q in zip(edges, edges[1:])):
+            return None
+        arcs = []
+        for lo, hi in zip(edges, edges[1:]):
+            for t in _trig_test_points(fn, c):
+                sign = exact_sign(fn(t) - c)
+                if sign in (1, -1) and _cmp(lo, t) == 1 and _cmp(t, hi) == 1:
+                    arcs.append((lo, hi, t, sign))
+                    break
+            else:
+                return None
+        return {"period": P, "start": s, "roots": roots, "poles": poles, "edges": edges, "arcs": arcs}
+    except Exception:
+        return None
+
+
+def trig_ineq_proof(fn, c, op, claim) -> bool:
+    """Exact proof that {u : fn(u) op c} is `claim` repeated every period. claim is "none", "all" or
+    (lo, hi, lo_open, hi_open) inside [s, s + period], s the first root.
+
+    The unit circle gives all roots of fn(u) = c in one period (sin and cos are monotone on two arcs,
+    tan between poles), so fn - c keeps one sign on each arc between them. This checks the period
+    identity, every root and pole, and one exactly evaluated point per arc against the claim.
+    Undecided counts as failed."""
+    try:
+        u = sp.Symbol("u", real=True)
+        a = trig_arcs(fn, c)
+        if a is None or sp.simplify(fn(u + a["period"]) - fn(u)) != 0:
+            return False
+        P, s = a["period"], a["start"]
+        up, strict = op in (">", ">="), op in ("<", ">")
+
+        def member(t):
+            if claim in ("none", "all"):
+                return claim == "all"
+            lo, hi, lo_open, hi_open = claim
+            left, right = _cmp(lo, t), _cmp(t, hi)
+            return (left == 1 or (left == 0 and not lo_open)) and (right == 1 or (right == 0 and not hi_open))
+
+        if claim == "all" and a["poles"]:
+            return False
+        if claim not in ("none", "all"):
+            lo, hi, lo_open, hi_open = claim
+            if not (_cmp(s, lo) >= 0 and _cmp(lo, hi) >= 0 and _cmp(hi, s + P) >= 0):
+                return False
+            if _cmp(lo, hi) == 0 and (lo_open or hi_open):
+                return False
+            if not all(any(_cmp(e, q) == 0 for q in a["edges"]) for e in (lo, hi)):
+                return False
+        for _, _, t, sign in a["arcs"]:
+            if member(t) != ((sign > 0) if up else (sign < 0)):
+                return False
+        for r in a["roots"]:
+            inside = member(r) or member(r + P) if r == s else member(r)    # the next period starts at s + P
+            if inside == strict:
+                return False
+        return not any(member(q) for q in a["poles"])
+    except Exception:
+        return False
+
+
+def trig_isolate_ok(l, op, r, t, op2, c) -> bool:
+    """`l op r` and `t op2 c` have the same solutions: l - r = k*(t - c) for a number k, and op2 is op
+    flipped when k is negative."""
+    try:
+        k = sp.simplify((l - r) / (t - c))
+        sign = exact_sign(k)
+        return not k.free_symbols and sign in (1, -1) and op2 == (op if sign > 0 else _FLIP[op])
+    except Exception:
+        return False

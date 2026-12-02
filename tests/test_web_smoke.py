@@ -142,7 +142,7 @@ def test_previews_wait_for_their_card_to_be_revealed(page):
     assert page.locator(".step:not([hidden])").count() == 2
 
 
-@pytest.mark.parametrize("q", ["288/11", "3.4/0.8", "1.5-2.75", "12.5+0.375", "1/2+1/3", "2/3*3/4", "x^2-5x+6>0"])
+@pytest.mark.parametrize("q", ["288/11", "3.4/0.8", "1.5-2.75", "12.5+0.375", "1/2+1/3", "2/3*3/4", "x^2-5x+6>0", "sin(2x+1)>1/2"])
 def test_phone_width_has_no_overflow_errors_or_external_requests(page, q):
     solve(page, q, show_all=True)
     page.wait_for_timeout(200)

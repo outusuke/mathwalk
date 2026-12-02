@@ -15,6 +15,7 @@ from . import advanced
 from .integral import INT_RE, parse_integral, solve_integral
 from .systems import split_system, solve_system
 from .inequality import REL_RE, parse_inequality, solve_inequality
+from .trig_inequality import solve_trig_inequality
 from . import verify as V
 from .verify import same_expr
 from .limit import LIM_RE, parse_limit, solve_limit
@@ -90,6 +91,13 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     if REL_RE.search(text) and "->" not in text and "=" not in text.replace("<=", "").replace(">=", "").replace("≤", "").replace("≥", ""):
         l, op, r = parse_inequality(text)
         x = _pick_var(l + r, var)
+        if any(t.has(x) for t in (l - r).atoms(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc)):
+            # SymPy gives one turn of a periodic answer, so only the shapes we can prove are answered
+            sol = solve_trig_inequality(l, op, r, x, problem)
+            if sol is None:
+                raise UnsupportedProblem("No proven answer for this inequality. Inequalities with sin, cos or tan "
+                                         "are supported as trig(a*x + b) compared with a number, e.g. sin(x) > 1/2.")
+            return sol
         return solve_inequality(l, op, r, x, problem)
 
     # ---- equations -----------------------------------------------------------

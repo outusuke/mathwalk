@@ -148,8 +148,8 @@ def lin_implies(before, derived, syms) -> bool:
         return False
 
 
-def ineq_agrees(rel, l, r, x, answer_set) -> bool:
-    """Sampled, not a proof. For the SymPy fallback, where no exact check exists."""
+def ineq_scan(rel, l, r, x, answer_set) -> str:
+    """Sampled, not a proof. 'agree', 'refuted' (a point contradicts the answer) or 'unknown'."""
     pts = [sp.Rational(k, 2) for k in range(-40, 41)] + [sp.sqrt(2), -sp.sqrt(2), sp.pi, -sp.pi, sp.E]
     seen = 0
     try:
@@ -159,13 +159,21 @@ def ineq_agrees(rel, l, r, x, answer_set) -> bool:
                 continue                      # pole or complex: skip
             inside = answer_set.contains(t)
             if inside not in (sp.true, sp.false):
-                return False
+                return "unknown"
             if (v == sp.true) != (inside == sp.true):
-                return False
+                return "refuted"
             seen += 1
-        return seen > 0
+        return "agree" if seen else "unknown"
     except Exception:
-        return False
+        return "unknown"
+
+
+def ineq_agrees(rel, l, r, x, answer_set) -> bool:
+    return ineq_scan(rel, l, r, x, answer_set) == "agree"
+
+
+def ineq_refuted(rel, l, r, x, answer_set) -> bool:
+    return ineq_scan(rel, l, r, x, answer_set) == "refuted"
 
 
 def eq_agrees(eq, x, answer_set) -> bool:

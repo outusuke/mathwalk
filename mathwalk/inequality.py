@@ -226,9 +226,15 @@ def solve_inequality(l, op, r, x, problem) -> Solution:
         deg = None
     if deg is not None and deg <= 1:
         return _solve_linear(l, op, r, x, truth, problem)
-    sol = _solve_sign_table(l, op, r, x, truth, problem)
+    try:
+        sol = _solve_sign_table(l, op, r, x, truth, problem)
+    except (TypeError, ValueError):       # a test point outside the domain, e.g. ln(x) at x < 0
+        sol = None
     if sol is not None:
         return sol
+    if truth.has(sp.ConditionSet) or V.ineq_refuted(_OPS[op], l, r, x, truth):
+        from .engine import UnsupportedProblem
+        raise UnsupportedProblem("This inequality isn't supported yet, so no reliable answer can be given.")
     sol = Solution(problem=problem, type="inequality_generic", detailed=False)
     sol.steps.append(make_step("solve_with_cas", "No detailed steps for this inequality type yet; solved by computer algebra.",
                                _rel(l, op, r), set_interval_text(truth),

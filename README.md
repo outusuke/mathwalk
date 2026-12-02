@@ -91,6 +91,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - The "solved by SymPy" fallbacks (`detailed: false`) are only sampled at many points. A sampled check can miss a root between points. A generic system answer is only substituted back, so a missed solution goes unnoticed.
 - Trig inequalities: one `sin`, `cos` or `tan` of a linear argument compared with a number, such as `sin(x) > 1/2` or `2cos(3x-1) <= 1`. The answer is one period plus `n` periods. Other shapes, such as `sin(x)^2 > 1/4` or `sin(x) > cos(x)`, raise `UnsupportedProblem`.
 - Those answers are proved with exact arithmetic: the roots in one period, one exactly evaluated point per arc, and the period identity. The proof relies on sin and cos being monotone on two arcs per period, and tan between poles. SymPy's own solver gives one period only, and is wrong for tan even there, so it is not used. If a check can't decide, the problem is refused.
+- Other inequalities use SymPy. If SymPy can't solve one, or a sample point contradicts its answer, the problem raises `UnsupportedProblem`.
 - Fraction bars need a common denominator of 12 or less.
 
 ## License

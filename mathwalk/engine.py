@@ -101,6 +101,8 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     # ---- equations -----------------------------------------------------------
     if text.count("=") == 1:
         eq = parse_equation(text)
+        if sp.Symbol("i") in eq.free_symbols and eq.has(sp.exp) and eq.has(sp.pi):
+            raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
         x = _pick_var(eq.lhs + eq.rhs, var)
         if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
             return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)

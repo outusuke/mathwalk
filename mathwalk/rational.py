@@ -75,7 +75,7 @@ def simplify_rational(expr, problem) -> Solution | None:
     result = sp.cancel(tog)
     bad = sorted(sp.solve(den, x), key=lambda r: sp.re(sp.N(r)))
     cancelled = sp.factor(g)
-    note = f"x ≠ {', '.join(fmt(b) for b in bad)}" if bad else ""
+    note = f"{x} ≠ {', '.join(fmt(b) for b in bad)}" if bad else ""
     sol.steps.append(make_step(
         "cancel_common_factor",
         f"Cancel the common factor {fmt(cancelled)} from the top and the bottom."
@@ -83,6 +83,6 @@ def simplify_rational(expr, problem) -> Solution | None:
         factored, result, same_expr(factored.expr, result),
         substeps=[sub("A factor that appears in both numerator and denominator divides to 1: (a·b)/a = b.")]))
     sol.answer = fmt(result) + (f"   ({note})" if note else "")
-    sol.answer_latex = fmt_latex(result) + (rf"\quad (x \neq {', '.join(fmt_latex(b) for b in bad)})" if bad else "")
+    sol.answer_latex = fmt_latex(result) + (rf"\quad ({x} \neq {', '.join(fmt_latex(b) for b in bad)})" if bad else "")
     sol.verified = all(s.verified for s in sol.steps)
     return sol

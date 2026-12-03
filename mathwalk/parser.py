@@ -13,7 +13,7 @@ _T = standard_transformations + (implicit_multiplication_application, convert_xo
 _T_EXACT = _T + (rationalize,)       # decimal literals become exact Rationals (12.5 -> 25/2), never binary floats
 _DECIMAL = re.compile(r"(?<![\w.])(?:\d+\.\d*|\.\d+)")
 
-_REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2", "³": "^3"}
+_REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2", "³": "^3", "π": " pi "}
 
 
 class ParseError(ValueError):
@@ -21,8 +21,12 @@ class ParseError(ValueError):
 
 
 def normalize(text: str) -> str:
+    if "±" in text:
+        raise ParseError("± stands for two equations. Solve the + case and the − case separately.")
     for k, v in _REPLACE.items():
         text = text.replace(k, v)
+    text = re.sub(r"√\s*\(", "sqrt(", text)
+    text = re.sub(r"√\s*([A-Za-z0-9_.]+)", r"sqrt(\1)", text)
     text = re.sub(r"\\left|\\right", "", text)
     text = re.sub(r"\|([^|]+)\|", r"Abs(\1)", text)
     return text.strip()

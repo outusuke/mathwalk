@@ -112,11 +112,11 @@ def _check_step(eq, roots, x, expected):
         mark = "✓" if ok else "✗"
         lhs_l = sp.latex(eq.lhs, symbol_names={x: "\\left(" + sp.latex(rt) + "\\right)"})
         mark_l = r"\checkmark" if ok else r"\times"
-        subs.append(sub(f"x = {fmt(rt)}:  {lt} = {rtt}  →  {fmt(lv)} = {fmt(rv)}  {mark}",
-                        f"x={sp.latex(rt)}:\\; {lhs_l} = {sp.latex(eq.rhs)} \\;\\Rightarrow\\; "
+        subs.append(sub(f"{x} = {fmt(rt)}:  {lt} = {rtt}  →  {fmt(lv)} = {fmt(rv)}  {mark}",
+                        f"{x}={sp.latex(rt)}:\\; {lhs_l} = {sp.latex(eq.rhs)} \\;\\Rightarrow\\; "
                         f"{sp.latex(lv)} = {sp.latex(rv)}\\; {mark_l}"))
-        tx.append(f"x = {fmt(rt)}: {fmt(lv)} = {fmt(rv)} {mark}")
-        ta.append(f"x={sp.latex(rt)}:\\ {sp.latex(lv)}={sp.latex(rv)}\\ " + (r"\checkmark" if ok else r"\times"))
+        tx.append(f"{x} = {fmt(rt)}: {fmt(lv)} = {fmt(rv)} {mark}")
+        ta.append(f"{x}={sp.latex(rt)}:\\ {sp.latex(lv)}={sp.latex(rv)}\\ " + (r"\checkmark" if ok else r"\times"))
     return Step("check", "Check each root: substitute it back into the original equation.",
                 fmt(eq), "   and   ".join(tx), fmt_latex(eq), r"\quad ".join(ta), ok_all, subs,
                 walk=walks.quad_check_walk(eq, roots, x))
@@ -159,7 +159,7 @@ def solve_quadratic(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
         roots = [rt for rt, _f in pairs]
         push("solve_factors", "Solve each simple equation.", [_eq(x, rt) for rt in roots],
              substeps=[sub(f"{fmt(f)} = 0  →  x = {fmt(rt)}") for rt, f in pairs])
-        sol.answer = "   or   ".join(f"x = {fmt(rt)}" for rt in roots)
+        sol.answer = "   or   ".join(f"{x} = {fmt(rt)}" for rt in roots)
         sol.answer_latex = fmt_latex([_eq(x, rt) for rt in roots])
     else:
         # ---- Quadratic formula ----------------------------------------------
@@ -174,7 +174,7 @@ def solve_quadratic(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
             note = "D is positive but not a perfect square, so the roots are irrational."
         f_roots = [sp.simplify((-b - sp.sqrt(D)) / (2*a)), sp.simplify((-b + sp.sqrt(D)) / (2*a))]
         push("quadratic_formula", f"{note} Substitute into x = (−b ± √D) / 2a.",
-             f"x = (−({fmt(b)}) ± √({fmt(D)})) / (2·{fmt(a)})", before=f"D = {fmt(D)}",
+             f"{x} = (−({fmt(b)}) ± √({fmt(D)})) / (2·{fmt(a)})", before=f"D = {fmt(D)}",
              ok=sp.expand(D - (b**2 - 4*a*c)) == 0 and same_set(expected, sp.FiniteSet(*f_roots)),
              substeps=[sub("Quadratic formula: x = (−b ± √D) / (2a).", r"x = \frac{-b \pm \sqrt{D}}{2a}"),
                        sub(f"Substitute a = {fmt(a)}, b = {fmt(b)} and D = {fmt(D)}.")],
@@ -187,7 +187,7 @@ def solve_quadratic(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
                                    substeps=[sub(f"√({fmt(D)}) = {fmt(sp.sqrt(D))}; then take − and + to get the two roots.")],
                                    walk=walks.quad_roots_walk(a, b, D, roots)))
         cur = new
-        sol.answer = "   or   ".join(f"x = {fmt(rt)}" for rt in roots)
+        sol.answer = "   or   ".join(f"{x} = {fmt(rt)}" for rt in roots)
         sol.answer_latex = fmt_latex(new)
 
     if len(roots) == 2 and roots[0] == roots[1]:

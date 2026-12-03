@@ -137,8 +137,8 @@ def solve_trig(eq, x, problem):
     ok = ok and ref is not None and mine == ref
     in_range = [r_ for r_ in mine]
     sol._xs = xs
-    sol.answer = "   or   ".join(f"x = {fmt(v)}" for v in xs) + "   (n = any integer)"
-    sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(v)}" for v in xs) + r"\quad (n\in\mathbb{Z})"
+    sol.answer = "   or   ".join(f"{x} = {fmt(v)}" for v in xs) + "   (n = any integer)"
+    sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(v)}" for v in xs) + r"\quad (n\in\mathbb{Z})"
     if in_range:
         sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in in_range)]
     if not (ok and V.trig_eq_proof(fn, c, fam)):     # the numeric scan must agree with the proof too
@@ -246,8 +246,8 @@ def _solve_trig_poly(eq, x, problem):
     except Exception:
         ref = None
     ok = ok and ref is not None and mine == ref
-    sol.answer = "   or   ".join(f"x = {fmt(v)}" for v in xs_all) + "   (n = any integer)"
-    sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(v)}" for v in xs_all) + r"\quad (n\in\mathbb{Z})"
+    sol.answer = "   or   ".join(f"{x} = {fmt(v)}" for v in xs_all) + "   (n = any integer)"
+    sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(v)}" for v in xs_all) + r"\quad (n\in\mathbb{Z})"
     sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in mine)]
     if not (ok and proved):
         sol.check = V.sampled(ok)
@@ -356,17 +356,17 @@ def solve_log(eq, x, problem):
         cands = [r for r in sp.solve(cur, x)]
     if not (cur.lhs == x and not cur.rhs.has(x)):
         sol.steps.append(make_step("solve_algebraic", "Solve the resulting equation.", cur,
-                                   "   or   ".join(f"x = {fmt(r)}" for r in cands) or "no candidates",
+                                   "   or   ".join(f"{x} = {fmt(r)}" for r in cands) or "no candidates",
                                    V.roots_are(cur, cands, x), substeps=subs2))
     good = [r for r in cands if r.is_real and all(sp.N(a.subs(x, r)) > 0 for a in args)]
     bad = [r for r in cands if r not in good]
     if bad:
         sol.steps.append(make_step(
             "reject_extraneous", f"Keep only answers inside the domain ({dom_txt}).",
-            "   or   ".join(f"x = {fmt(r)} ≈ {sp.N(r, 4)}" for r in cands),
-            "   or   ".join(f"x = {fmt(r)}" for r in good) or "no valid solutions",
+            "   or   ".join(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}" for r in cands),
+            "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "no valid solutions",
             all((r in good) == (dom.contains(r) == sp.true) for r in cands),
-            substeps=[sub(f"x = {fmt(r)} ≈ {sp.N(r, 4)} is outside the domain, so it is extraneous.") for r in bad]))
+            substeps=[sub(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)} is outside the domain, so it is extraneous.") for r in bad]))
     # numeric check in the original
     chk, agree = [], True
     for r in good:
@@ -374,11 +374,11 @@ def solve_log(eq, x, problem):
         mark = abs(l - rr) < 1e-9
         hp = abs(sp.N(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), 30)) < 1e-25   # higher precision than the mark above
         agree = agree and mark and hp
-        chk.append(f"x = {fmt(r)} ≈ {sp.N(r, 4)}: {sp.N(l, 4)} = {sp.N(rr, 4)} {'✓' if mark else '✗'}")
+        chk.append(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}: {sp.N(l, 4)} = {sp.N(rr, 4)} {'✓' if mark else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.", eq,
                                "   and   ".join(chk) or "no solutions", agree))
-    sol.answer = "   or   ".join(f"x = {fmt(r)}" for r in good) or "No solution"
-    sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(r)}" for r in good) or "No solution"
+    sol.answer = "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "No solution"
+    sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(r)}" for r in good) or "No solution"
     if good:
         sol.alt_forms = ["Decimal: " + ", ".join(f"x ≈ {sp.N(r, 6)}" for r in good)]
     try:

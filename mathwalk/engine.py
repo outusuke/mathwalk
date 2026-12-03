@@ -83,7 +83,10 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     # ---- systems: "x+y=5, x-y=1" ------------------------------------------
     parts = split_system(text)
     if len(parts) >= 2 and all(p.count("=") == 1 for p in parts):
-        return solve_system(parts, problem)
+        try:
+            return solve_system(parts, problem)
+        except (NotImplementedError, sp.PolynomialError) as exc:
+            raise UnsupportedProblem("This system is beyond what the solver can do yet.") from exc
 
     # ---- inequalities: x^2-5x+6>0, 2x+3<=11 ---------------------------------
     if REL_RE.search(text) and "->" not in text and "=" not in text.replace("<=", "").replace(">=", "").replace("≤", "").replace("≥", ""):

@@ -44,15 +44,23 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
     eqs = [parse_equation(t) for t in texts]
     syms = sorted(set().union(*[e.free_symbols for e in eqs]), key=lambda s: s.name)
     sol = Solution(problem=problem, type="linear_system")
-    linear = len(syms) == 2 and len(eqs) == 2 and all(
-        sp.Poly(sp.expand(e.lhs - e.rhs), *syms).total_degree() <= 1 for e in eqs)
+    try:
+        linear = len(syms) == 2 and len(eqs) == 2 and all(
+            sp.Poly(sp.expand(e.lhs - e.rhs), *syms).total_degree() <= 1 for e in eqs)
+    except sp.PolynomialError:
+        linear = False
     if not linear:
         res = sp.solve([e.lhs - e.rhs for e in eqs], syms, dict=True)
         sol.type, sol.detailed = "system_generic", False
         txt = "   or   ".join(", ".join(f"{fmt(k)} = {fmt(v)}" for k, v in d.items()) for d in res) or "No solution"
-        sat = bool(res) and all(sp.simplify((e.lhs - e.rhs).subs(d)) == 0 for d in res for e in eqs)
+        sat = all(sp.simplify((e.lhs - e.rhs).subs(d)) == 0 for d in res for e in eqs)
+        done, n = V.system_complete([e.lhs - e.rhs for e in eqs], syms, res)
         sol.steps.append(_step("solve_with_cas", "No detailed steps for this kind of system yet; solved by computer algebra.", eqs, txt, sat))
-        sol.verified = sat
+        sol.steps.append(_step("check_completeness", "No solution is missing if the number of solutions counted with multiplicity "
+                               "equals the number of different solutions found.",
+                               f"found {len(res)} different solutions",
+                               "counted with multiplicity: " + ("not decided" if n is None else str(n)), sat and done))
+        sol.verified = sat and done
         sol.answer = sol.answer_latex = txt
         return sol
 

@@ -1,6 +1,7 @@
 """Independent correctness checks. A step is only trusted if these pass."""
 from __future__ import annotations
 
+import itertools
 import sympy as sp
 
 CX = sp.S.Complexes
@@ -106,6 +107,33 @@ def periodic_members_ok(eq, x, fn, period, members) -> bool:
         return sp.simplify(fn(u + period) - fn(u)) == 0 and all(satisfies(eq, x, m) for m in members)
     except Exception:
         return False
+
+
+def system_complete(exprs, syms, sols):
+    """(True, n) if sols are all the complex solutions of exprs = 0: a Groebner basis gives n, the number of
+    solutions counted with multiplicity, and n distinct solutions found leaves no room for another."""
+    try:
+        if any(set(d) != set(syms) for d in sols):
+            return False, None
+        G = sp.groebner(exprs, *syms, order="grevlex", domain="QQ")
+        if G.exprs == [sp.S.One]:
+            n = 0
+        elif not G.is_zero_dimensional:
+            return False, None
+        else:
+            lms = [sp.Poly(g, *syms).monoms(order="grevlex")[0] for g in G.exprs]
+            bound = [min(m[i] for m in lms if m[i] > 0 and sum(m) == m[i]) for i in range(len(syms))]
+            n = sum(1 for e in itertools.product(*[range(b) for b in bound])
+                    if not any(all(a >= b for a, b in zip(e, m)) for m in lms))
+        if n != len(sols):
+            return False, n
+        for i, a in enumerate(sols):
+            for b in sols[i + 1:]:
+                if not any(exact_sign(sp.re(a[v] - b[v])) in (1, -1) or exact_sign(sp.im(a[v] - b[v])) in (1, -1) for v in syms):
+                    return False, n
+        return True, n
+    except Exception:
+        return False, None
 
 
 def balanced(before, after, op, k) -> bool:

@@ -1,6 +1,7 @@
 """Step-by-step for rational, radical, exponential, absolute-value and higher-degree equations."""
 from __future__ import annotations
 import sympy as sp
+from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import solve_linear
 from .quadratic import solve_quadratic
@@ -67,9 +68,10 @@ def solve_rational(eq, x, problem):
         V.same_set(sp.Union(*[sp.solveset(d, x, V.CX) for d in dens]), sp.FiniteSet(*bad)),
         substeps=[sub(f"Set the denominator {fmt(lcd)} = 0 and solve.")]))
     new = _eq(sp.expand(sp.cancel(eq.lhs * lcd)), sp.expand(sp.cancel(eq.rhs * lcd)))
+    said, bal = balance(eq, new, "*", lcd)
     sol.steps.append(make_step(
-        "clear_denominators", f"Multiply both sides by {fmt(lcd)} to clear the fractions.", eq, new,
-        set(sp.solve(new, x)) - set(bad) == set(sp.solve(eq, x)),
+        "clear_denominators", f"{said} to clear the fractions.", eq, new,
+        set(sp.solve(new, x)) - set(bad) == set(sp.solve(eq, x)) and bal,
         substeps=[sub("Every fraction cancels with the denominator you multiplied by.")]))
     roots, subs = _inner(new, x)
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", new,

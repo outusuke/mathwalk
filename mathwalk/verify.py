@@ -108,6 +108,15 @@ def periodic_members_ok(eq, x, fn, period, members) -> bool:
         return False
 
 
+def balanced(before, after, op, k) -> bool:
+    """after is before with `op` k (+, -, * or /) applied to both sides, by exact algebra."""
+    f = {"+": lambda e: e + k, "-": lambda e: e - k, "*": lambda e: e * k, "/": lambda e: e / k}[op]
+    try:
+        return is_zero(after.lhs - f(before.lhs)) and is_zero(after.rhs - f(before.rhs))
+    except Exception:
+        return False
+
+
 def sampled(ok: bool) -> str:
     return "sampled" if ok else "none"
 

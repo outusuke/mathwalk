@@ -6,6 +6,7 @@ import re
 import sympy as sp
 from sympy.calculus.util import continuous_domain
 
+from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from . import verify as V
 from .parser import parse
@@ -171,14 +172,15 @@ def _solve_linear(l, op, r, x, truth, problem):
     if a != 1:
         new_op = _FLIP[op] if a < 0 else op
         end = _rel(x, new_op, -b / a)
-        why = f"Divide both sides by {fmt(a)}."
+        said, bal = balance(cur, end, "/", a)
+        why = f"{said}."
         subs = []
         if a < 0:
             why += " Dividing by a negative number flips the inequality sign."
             subs = [sub(f"{fmt(a)} is negative, so '{op}' becomes '{new_op}'.",
                         rf"{_LATEX[op]} \;\to\; {_LATEX[new_op]}")]
         sol.steps.append(make_step("divide_both_sides", why, cur, end,
-                                   sp.solveset(end, x, R) == truth, substeps=subs))
+                                   sp.solveset(end, x, R) == truth and bal, substeps=subs))
     return _finish(sol, truth, x)
 
 

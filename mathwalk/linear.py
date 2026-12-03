@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sympy as sp
 
+from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .walkthrough import tex_frame
 from .verify import solution_set
@@ -78,9 +79,9 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
         w = lambda e: f"({fmt(e)})" if e.is_Add else fmt(e)
         return [sub(f"Do the same to both sides:  {w(cur.lhs)} {op} {fmt(v)} = {w(cur.rhs)} {op} {fmt(v)}")]
 
-    def push(rule, explain, new, substeps=None, walk=None):
+    def push(rule, explain, new, substeps=None, walk=None, balanced=True):
         nonlocal cur
-        ok = solution_set(new, x) == expected
+        ok = solution_set(new, x) == expected and balanced
         sol.steps.append(make_step(rule, explain, cur, new, ok, substeps=substeps, walk=walk))
         cur = new
 
@@ -93,8 +94,9 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
     lcd = sp.ilcm(*dens) if dens else 1
     if lcd > 1:
         new_l, new_r = sp.expand(l * lcd), sp.expand(r * lcd)
-        push("clear_fractions", f"Multiply both sides by {lcd}, the least common denominator, to clear the fractions.",
-             _eq(new_l, new_r), [sub(f"The denominators are {', '.join(str(d) for d in sorted(set(dens)) if d > 1)}; their LCD is {lcd}."),
+        said, bal = balance(cur, _eq(new_l, new_r), "*", lcd)
+        push("clear_fractions", f"{said}, the least common denominator, to clear the fractions.",
+             _eq(new_l, new_r), balanced=bal, substeps=[sub(f"The denominators are {', '.join(str(d) for d in sorted(set(dens)) if d > 1)}; their LCD is {lcd}."),
                                  sub(f"Multiply every term on both sides by {lcd}.")])
         l, r = new_l, new_r
         pl, pr = sp.Poly(l, x), sp.Poly(r, x)
@@ -104,9 +106,10 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
 
     if a2 != 0:
         new_l = a * x + b1 if a != 0 else b1
-        ex = f"Subtract {fmt(a2 * x)} from both sides so the x terms are on one side."
         new_eq = _eq(new_l, b2)
-        push("subtract_variable_term", ex, new_eq, both("-", a2 * x),
+        said, bal = balance(cur, new_eq, "-", a2 * x)
+        ex = f"{said} so the x terms are on one side."
+        push("subtract_variable_term", ex, new_eq, both("-", a2 * x), balanced=bal,
              walk=_shift_walk(cur, new_eq, a2 * x, "r", ex))
 
     if a == 0:  # x cancelled -> identity or contradiction
@@ -119,16 +122,17 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
         sol.answer_latex = sol.answer
     else:
         if b1 != 0:
-            ex = (f"Subtract {fmt(b1)} from both sides to isolate the x term." if b1 > 0
-                  else f"Add {fmt(-b1)} to both sides to isolate the x term.")
             new_eq = _eq(a * x, b2 - b1)
-            push("subtract_constant", ex, new_eq, both("-" if b1 > 0 else "+", abs(b1)),
+            said, bal = balance(cur, new_eq, "-" if b1 > 0 else "+", abs(b1))
+            ex = f"{said} to isolate the x term."
+            push("subtract_constant", ex, new_eq, both("-" if b1 > 0 else "+", abs(b1)), balanced=bal,
                  walk=_shift_walk(cur, new_eq, sp.Integer(b1), "l", ex))
         if a != 1:
             new_eq = _eq(x, (b2 - b1) / a)
-            push("divide_both_sides", f"Divide both sides by {fmt(a)}.", new_eq,
+            said, bal = balance(cur, new_eq, "/", a)
+            push("divide_both_sides", f"{said}.", new_eq,
                  [sub(f"Do the same to both sides:  ({fmt(cur.lhs)}) / {fmt(a)} = ({fmt(cur.rhs)}) / {fmt(a)}")],
-                 walk=_divide_walk(cur, new_eq, a, f"Divide both sides by {fmt(a)}."))
+                 walk=_divide_walk(cur, new_eq, a, f"{said}."), balanced=bal)
         sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
         v = cur.rhs                      # check by substituting back into the ORIGINAL equation
         ph = sp.Symbol(f"({fmt(v)})")

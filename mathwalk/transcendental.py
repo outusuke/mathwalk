@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sympy as sp
 
+from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
 from .inequality import set_ineq_text
@@ -338,8 +339,9 @@ def solve_log(eq, x, problem):
     num, den = sp.fraction(lhs_new)
     if den.has(x):
         cleared = _eq(sp.expand(num), sp.expand(exp_val * den))
-        sol.steps.append(make_step("clear_denominator", f"Multiply both sides by {fmt(den)}.", expo, cleared,
-                                   V.is_zero(merged_arg.expr - lhs_new) and sp.simplify(lhs_new * den - num) == 0))
+        said, bal = balance(sp.Eq(merged_arg.expr, exp_val, evaluate=False), cleared, "*", den)
+        sol.steps.append(make_step("clear_denominator", f"{said}.", expo, cleared,
+                                   V.is_zero(merged_arg.expr - lhs_new) and sp.simplify(lhs_new * den - num) == 0 and bal))
     else:
         cleared = _eq(sp.expand(lhs_new), exp_val)
         if fmt(cleared) != expo:

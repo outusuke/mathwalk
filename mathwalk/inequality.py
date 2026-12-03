@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from sympy.calculus.util import continuous_domain
 
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from . import verify as V
@@ -90,6 +91,46 @@ def _sign(val):
     return 1 if n > 0 else -1 if n < 0 else 0
 
 
+def _domain(f, x):
+    try:
+        d = continuous_domain(f, x, R)
+    except Exception:
+        return None
+    return d if isinstance(d, (sp.Interval, sp.Union)) else None
+
+
+def _domain_edges(dom):
+    pieces = dom.args if isinstance(dom, sp.Union) else [dom]
+    return {v for p in pieces for v in (p.start, p.end) if v.is_finite}
+
+
+def _value(f, x, t):
+    try:
+        return sp.simplify(f.subs(x, t))
+    except Exception:
+        return None
+
+
+def _is_undefined(val) -> bool:
+    return val is not None and (val.is_real is False or val.has(sp.zoo, sp.nan))
+
+
+def _domain_ok(f, dom, edges, x) -> bool:
+    """Each edge and one point between edges, evaluated exactly, are defined where dom says and undefined where not."""
+    cuts = sorted(edges, key=lambda v: float(sp.N(v)))
+    bounds = [-sp.oo] + cuts + [sp.oo]
+    points = [hi - 1 if lo == -sp.oo else lo + 1 if hi == sp.oo else (lo + hi) / 2 for lo, hi in zip(bounds, bounds[1:])]
+    for t in points + cuts:
+        val, inside = _value(f, x, t), dom.contains(t)
+        if inside == sp.true and not (val is not None and val.is_real is True):
+            return False
+        if inside == sp.false and not _is_undefined(val):
+            return False
+        if inside not in (sp.true, sp.false):
+            return False
+    return True
+
+
 def _same_sign_everywhere(f, s0, x) -> bool:
     try:
         return (s0 > 0 and sp.solveset(f > 0, x, R) == R) or (s0 < 0 and sp.solveset(f < 0, x, R) == R)
@@ -150,6 +191,12 @@ def _solve_sign_table(l, op, r, x, truth, problem):
     dz = sp.solveset(den, x, R) if den.has(x) else sp.S.EmptySet
     if not (nz.is_finite_set and dz.is_finite_set):
         return None
+    dom = _domain(f, x)
+    if dom is None:
+        return None
+    if sp.Complement(dom, dz) == sp.Complement(R, dz):     # only poles, which the denominator zeros already cover
+        dom = R
+    edges = _domain_edges(dom) if dom != R else set()
     cur = _rel(l, op, r)
     if r != 0:
         sol.steps.append(make_step("move_to_one_side", "Move everything to the left so the other side is 0.",
@@ -166,6 +213,10 @@ def _solve_sign_table(l, op, r, x, truth, problem):
     if fmt(fac) != fmt(f):
         sol.steps.append(make_step("factor", "Factor the expression; the sign can only change at its zeros.",
                                    _rel(f, op, 0), _rel(fac, op, 0), fac_ok))
+    if dom != R:
+        sol.steps.append(make_step("domain", f"The expression is only defined where {set_ineq_text(dom, x)}, "
+                                   "so nothing outside that can be a solution.", _rel(fac, op, 0),
+                                   set_ineq_text(dom, x), _domain_ok(f, dom, edges, x)))
     pts = sorted(set(nz) | set(dz), key=lambda v: float(sp.N(v)))
     ptxt = ", ".join(f"{fmt(x)} = {fmt(p)}" for p in pts) or "none"
     why = "Critical points (where the numerator is 0 or the denominator is 0)."
@@ -175,7 +226,7 @@ def _solve_sign_table(l, op, r, x, truth, problem):
     sol.steps.append(make_step("critical_points", why, _rel(fac, op, 0), ptxt, pts_ok,
                                substeps=[sub(f"Zeros of the numerator: {', '.join(fmt(p) for p in sorted(nz, key=lambda v: float(sp.N(v)))) or 'none'}"),
                                          sub(f"Zeros of the denominator (never allowed): {', '.join(fmt(p) for p in dz) or 'none'}")]))
-    if not pts:
+    if not pts and dom == R:
         s0 = _sign(f.subs(x, 0))
         keep = _OPS[op](s0, 0) == sp.true
         sol.steps.append(make_step("sign_check", "There are no critical points, so the sign is the same everywhere. Test x = 0.",
@@ -183,11 +234,15 @@ def _solve_sign_table(l, op, r, x, truth, problem):
                                    walk=ineq_const_walk(fmt_latex(_rel(f, op, 0)), op, x, f.subs(x, 0), s0, keep),
                                    title="Sign check"))
         return _finish(sol, R if keep else sp.S.EmptySet, x) if sol.steps[-1] else None
-    bounds = [-sp.oo] + pts + [sp.oo]
+    cuts = sorted(set(pts) | edges, key=lambda v: float(sp.N(v)))
+    bounds = [-sp.oo] + cuts + [sp.oo]
     want = {"<": -1, "<=": -1, ">": 1, ">=": 1}[op]
     subs, chosen, tests = [], [], []
     for lo, hi in zip(bounds, bounds[1:]):
         t = (hi - 1 if lo == -sp.oo else lo + 1 if hi == sp.oo else (lo + hi) / 2)
+        if dom.contains(t) != sp.true:
+            subs.append(sub(f"({_end(lo)}, {_end(hi)}): not defined here (not a real number) ✗"))
+            continue
         val = sp.nsimplify(sp.simplify(f.subs(x, t)))
         sg = _sign(f.subs(x, t))
         good = sg == want
@@ -197,14 +252,16 @@ def _solve_sign_table(l, op, r, x, truth, problem):
                         f"{'✓ matches' if good else '✗'}"))
         if good:
             chosen.append(sp.Interval.open(lo, hi))
-    extra = [p for p in nz if op in ("<=", ">=") and p not in dz]
+    extra = [p for p in nz if op in ("<=", ">=") and p not in dz and dom.contains(p) == sp.true]
+    extra += [e for e in edges if e not in nz and e not in dz and dom.contains(e) == sp.true
+              and _OPS[op](_sign(f.subs(x, e)), 0) == sp.true]
     result = sp.Union(*chosen, sp.FiniteSet(*extra)) if (chosen or extra) else sp.S.EmptySet
-    walk = ineq_sign_walk(fmt_latex(_rel(fac, op, 0)), op, x, pts, set(dz), tests, want, result)
+    walk = ineq_sign_walk(fmt_latex(_rel(fac, op, 0)), op, x, pts, set(dz), tests, want, result) if dom == R else []
     sol.steps.append(make_step("sign_table",
                                f"Test one number in each interval to see where the expression is {'positive' if want > 0 else 'negative'}.",
                                ptxt, " ∪ ".join(set_interval_text(c) for c in chosen) or "no interval",
                                V.same_set(sp.Union(*chosen) if chosen else sp.S.EmptySet,
-                                          sp.solveset(f > 0 if want > 0 else f < 0, x, R)),
+                                          sp.solveset(f > 0 if want > 0 else f < 0, x, R) - sp.FiniteSet(*edges)),
                                substeps=subs,
                                walk=walk, title="Sign table"))
     note = ("Because the inequality includes '=', keep the zeros of the numerator (square brackets); "

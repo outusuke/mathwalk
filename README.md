@@ -105,6 +105,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Trig inequalities: one `sin`, `cos` or `tan` of a linear argument compared with a number, such as `sin(x) > 1/2` or `2cos(3x-1) <= 1`. The answer is one period plus `n` periods. Other shapes, such as `sin(x)^2 > 1/4` or `sin(x) > cos(x)`, raise `UnsupportedProblem`.
 - Those answers are proved with exact arithmetic: the roots in one period, one exactly evaluated point per arc, and the period identity. The proof relies on sin and cos being monotone on two arcs per period, and tan between poles. SymPy's own solver gives one period only, and is wrong for tan even there, so it is not used. If a check can't decide, the problem is refused.
 - Other inequalities use SymPy. If SymPy can't solve one, or a sample point contradicts its answer, the problem raises `UnsupportedProblem`.
+- Inequalities with `ln` or `sqrt` get a `domain` step. The domain edges come from SymPy's `continuous_domain`. Each piece between them and each edge is checked by exact evaluation at one point, and the sign table assumes the expression keeps one sign between zeros and edges. The answer must also equal SymPy's solution set.
 - Fraction bars need a common denominator of 12 or less.
 
 ## License

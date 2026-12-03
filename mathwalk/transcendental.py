@@ -49,7 +49,7 @@ def _split_trig(eq, x):
 def solve_trig(eq, x, problem):
     parts = _split_trig(eq, x)
     if parts is None:
-        return _solve_trig_poly(eq, x, problem)
+        return _solve_trig_poly(eq, x, problem) or _solve_sin_cos(eq, x, problem)
     coef, fn, arg, c, a, b = parts
     name = fn.__name__
     sol = Solution(problem=problem, type="trig_equation")
@@ -143,6 +143,34 @@ def solve_trig(eq, x, problem):
     if not (ok and V.trig_eq_proof(fn, c, fam)):     # the numeric scan must agree with the proof too
         sol.check = V.sampled(ok)
     sol.verified = all(s.verified for s in sol.steps)
+    return sol
+
+
+def _solve_sin_cos(eq, x, problem):
+    """a·sin(θ) + b·cos(θ) = c with numbers a, b: one sine, R·sin(θ + φ) = c, then the single-function solver."""
+    f = sp.expand(eq.lhs - eq.rhs)
+    sins, coss = [t for t in f.atoms(sp.sin) if t.has(x)], [t for t in f.atoms(sp.cos) if t.has(x)]
+    if len(sins) != 1 or len(coss) != 1 or any(t.has(x) for t in f.atoms(sp.tan)) or sins[0].args[0] != coss[0].args[0]:
+        return None
+    s_, c_ = sins[0], coss[0]
+    arg = s_.args[0]
+    a, b = f.coeff(s_), f.coeff(c_)
+    rest = sp.expand(f - a * s_ - b * c_)
+    if any(v.free_symbols or v.is_real is not True for v in (a, b, rest)) or a == 0 or b == 0:
+        return None
+    R, phi = sp.sqrt(sp.simplify(a ** 2 + b ** 2)), sp.atan2(b, a)
+    one = _eq(R * sp.sin(arg + phi), -rest)
+    sub_sol = solve_trig(one, x, problem)
+    if sub_sol is None:
+        return None
+    ok = sp.simplify(sp.expand_trig(R * sp.sin(arg + phi) - (a * s_ + b * c_))) == 0
+    sol = Solution(problem=problem, type="trig_equation")
+    sol.steps = [make_step("combine_sin_cos",
+                           f"Write {fmt(a)}·sin({fmt(arg)}) + ({fmt(b)})·cos({fmt(arg)}) as one sine, R·sin(θ + φ), "
+                           f"with R = √({fmt(a)}² + {fmt(b)}²) = {fmt(R)} and φ = {fmt(phi)}.", eq, one, ok)] + sub_sol.steps
+    sol.answer, sol.answer_latex, sol.alt_forms = sub_sol.answer, sub_sol.answer_latex, sub_sol.alt_forms
+    sol.check = sub_sol.check
+    sol.verified = all(st.verified for st in sol.steps)
     return sol
 
 

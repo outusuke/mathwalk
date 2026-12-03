@@ -138,6 +138,10 @@ def _family(sol):
 def test_trig_answer_matches_the_problem_everywhere_we_look(q, f):
     s = solve(q)
     assert s.check == "exact" and s.verified and all(st.verified for st in s.steps)
+    matches_everywhere(s, q, f)
+
+
+def matches_everywhere(s, q, f):
     fam = [g(k) for g in _family(s) for k in range(-12, 13)]
     assert all(abs(f(t)) < 1e-9 for t in fam)                                 # sound
     for i in range(-80000, 80000):                                             # nothing missed on [-8, 8]

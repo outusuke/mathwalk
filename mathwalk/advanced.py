@@ -57,6 +57,17 @@ def _check_step(sol, orig, x, roots):
                                orig, "   and   ".join(parts) or "no candidates", agree))
 
 
+def _keep_real(sol, x, roots):
+    real = [r for r in roots if r.is_real is not False]
+    if len(real) != len(roots):
+        sol.steps.append(make_step(
+            "keep_real", "Only real numbers count here, so drop any answer that contains i.",
+            "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
+            "   or   ".join(f"{x} = {fmt(r)}" for r in real) or "no real solutions",
+            all(r.is_real is False for r in roots if r not in real)))
+    return real
+
+
 def solve_rational(eq, x, problem):
     sol = Solution(problem=problem, type="rational_equation")
     dens = [d for d in (sp.denom(sp.together(t)) for t in (eq.lhs, eq.rhs)) if d.has(x)]
@@ -77,6 +88,7 @@ def solve_rational(eq, x, problem):
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", new,
                                "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
                                V.roots_are(new, roots, x), substeps=subs))
+    roots = _keep_real(sol, x, roots)
     good = [r for r in roots if r not in bad]
     if len(good) != len(roots):
         sol.steps.append(make_step(
@@ -92,7 +104,7 @@ def solve_radical(eq, x, problem):
     """Equation with one square root: isolate it, square, solve, reject extraneous roots."""
     sol = Solution(problem=problem, type="radical_equation")
     f = eq.lhs - eq.rhs
-    rads = [p for p in f.atoms(sp.Pow) if p.exp.is_Rational and p.exp.q == 2 and p.base.has(x)]
+    rads = [p for p in f.atoms(sp.Pow) if p.exp == sp.Rational(1, 2) and p.base.has(x)]
     if len(rads) != 1:
         return None
     rad = rads[0]
@@ -189,7 +201,7 @@ def solve_abs(eq, x, problem):
         roots += r
         sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
                                    V.roots_are(e, r, x), substeps=subs))
-    roots = sorted(set(roots), key=lambda r: sp.re(sp.N(r)))
+    roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: sp.re(sp.N(r))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots)
 

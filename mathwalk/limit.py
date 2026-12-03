@@ -121,7 +121,7 @@ def solve_limit(f, x, a, d, problem) -> Solution:
     cur = f
     # 1) direct substitution --------------------------------------------------
     v = _sub_at(cur, x, a) if not at_inf else None
-    if v is not None and v.is_finite:
+    if v is not None and v.is_finite and truth is not None and sp.simplify(v - truth) == 0:
         push("direct_substitution", f"The function is continuous at {fmt(a)}, so just substitute x = {fmt(a)}.",
              cur, fmt(v), fmt_latex(v), sp.simplify(v - truth) == 0 if truth is not None else False,
              subs=[sub(f"{fmt(cur)} at x = {fmt(a)} gives {fmt(v)}.")],

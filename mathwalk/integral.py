@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from sympy.calculus.util import continuous_domain
 from sympy.integrals.manualintegrate import integral_steps, manualintegrate
 
 from .models import Solution, Step, fmt, fmt_latex, sub
@@ -139,7 +140,20 @@ def parse_integral(text: str):
     return body.strip(), var, lim
 
 
+def _crosses_singularity(expr, x, lo, hi) -> bool:
+    try:
+        a, b = (lo, hi) if lo <= hi else (hi, lo)
+        span = sp.Interval.open(a, b)
+        return continuous_domain(expr, x, span) != span
+    except (TypeError, NotImplementedError):
+        return False
+
+
 def solve_integral(expr, x, problem, limits=None) -> Solution:
+    if limits and _crosses_singularity(expr, x, *limits):
+        from .engine import UnsupportedProblem
+        raise UnsupportedProblem("The function is not continuous on that interval, so this is an improper integral "
+                                 "(it may diverge). This solver does not handle those.")
     sol = Solution(problem=problem, type="definite_integral" if limits else "indefinite_integral")
     w = _Walker()
     try:

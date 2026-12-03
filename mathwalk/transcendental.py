@@ -287,6 +287,12 @@ def _domain(args, x):
     return dom
 
 
+def _identity_samples(eq, x, dom, holds) -> bool:
+    pts = [t for t in (sp.Rational(1, 2), 1, 2, 3, 7, 20, -1, -3) if dom.contains(t) == sp.true]
+    gaps = [abs(complex(sp.N(eq.lhs.subs(x, t) - eq.rhs.subs(x, t)))) < 1e-9 for t in pts]
+    return bool(pts) and (all(gaps) if holds else not any(gaps))
+
+
 def solve_log(eq, x, problem):
     shape = _log_terms(eq, x)
     if shape is None:
@@ -303,6 +309,16 @@ def solve_log(eq, x, problem):
                                                            if l_.has(x)])),
         substeps=[sub(f"{fmt(a)} > 0  gives  {set_ineq_text(sp.solveset(a > 0, x, R), x)}") for a in args]
         + ([sub(f"Both must hold, so: {dom_txt}")] if len(args) > 1 else [])))
+    prodv = sp.simplify(sp.Mul(*[sp.Pow(a, c) for c, a in terms]))
+    if not prodv.has(x):
+        holds = sp.simplify(prodv - sp.exp(sp.nsimplify(-const))) == 0
+        sol.steps.append(make_step(
+            "log_identity", "The logs combine into a constant, so x drops out: the equation is "
+            + ("true everywhere it is defined." if holds else "never true."),
+            eq, dom_txt if holds else "No solution", check=V.sampled(_identity_samples(eq, x, dom, holds))))
+        sol.answer = dom_txt if holds else "No solution"
+        sol.answer_latex = sp.latex(dom) if holds else "No solution"
+        return sol
     # move constant to the right, combine logs
     rhs_val = sp.nsimplify(-const)
     lhs_expr = sp.Add(*[c * sp.log(a) for c, a in terms], evaluate=False)

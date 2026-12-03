@@ -44,9 +44,7 @@ def _pick_var(expr, var: str | None) -> sp.Symbol:
 
 def solve(problem: str, var: str | None = None) -> Solution:
     """Solve `problem` (plain text) and return a verified step-by-step Solution."""
-    sol = _solve(problem, var)
-    sol.verified = bool(sol.verified) and all(st.verified for st in sol.steps)
-    return sol
+    return _solve(problem, var).finalize()
 
 
 def _solve(problem: str, var: str | None = None) -> Solution:
@@ -157,8 +155,7 @@ def _generic_equation(eq, x, problem) -> Solution:
     sol = Solution(problem=problem, type="equation_generic", detailed=False)
     sol.steps.append(make_step("solve_with_cas",
                                "No detailed steps available for this equation type yet; solved by computer algebra.",
-                               eq, sp.sstr(result), V.eq_agrees(eq, x, result)))
-    sol.verified = sol.steps[0].verified
+                               eq, sp.sstr(result), check=V.sampled(V.eq_agrees(eq, x, result))))
     if result == sp.S.EmptySet:
         sol.answer = sol.answer_latex = "No solution"
     elif result == sp.S.Reals:
@@ -185,5 +182,5 @@ def _simplify_expression(expr, problem) -> Solution:
         sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr(cur, final)))
         cur = final
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
-    sol.verified = all(s.verified for s in sol.steps)
+    sol.verified = all(s.verified for s in sol.steps) and same_expr(expr, cur)   # with no steps this is the only check
     return sol

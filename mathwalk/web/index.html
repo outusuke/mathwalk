@@ -6,8 +6,8 @@
 <title>MathSteps</title>
 <link rel="stylesheet" href="/vendor/katex/katex.min.css">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#667085;--accent:#2563eb;--ok:#16a34a;--bad:#dc2626;--line:#e4e7ec}
-@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f26;--text:#e8eaed;--muted:#98a2b3;--accent:#6ea0ff;--ok:#4ade80;--bad:#f87171;--line:#2a313b}}
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#667085;--accent:#2563eb;--ok:#16a34a;--warn:#b45309;--bad:#dc2626;--line:#e4e7ec}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f26;--text:#e8eaed;--muted:#98a2b3;--accent:#6ea0ff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--line:#2a313b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
@@ -26,9 +26,11 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
 .alt{color:var(--muted);font-size:.95rem;margin-top:6px}
 .badge{font-size:.75rem;padding:2px 8px;border-radius:99px;margin-left:8px}
 .ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
 .answer{border-color:var(--accent);font-size:1.2rem}
 .err{color:var(--bad)}
+.note.warn{background:none;color:var(--warn)}
 [hidden]{display:none!important}
 .bar{display:flex;gap:8px;margin:12px 0}.bar .next{flex:1}.alt2{background:var(--card);color:var(--muted);border:1px solid var(--line);flex:0 0 auto!important}
 .note{color:var(--muted);font-size:.85rem}
@@ -326,6 +328,8 @@ document.addEventListener("keydown", e => { if($("viewer").hidden) return;
 let tx = 0; $("viewer").addEventListener("touchstart", e => tx = e.touches[0].clientX, {passive:true});
 $("viewer").addEventListener("touchend", e => { const d = e.changedTouches[0].clientX - tx; if(Math.abs(d) > 60) vgo(d < 0 ? 1 : -1); });
 
+const LEVELS = {exact: ["ok", "verified"], sampled: ["warn", "sampled, not proven"], none: ["bad", "not checked"]};
+
 async function solve(){
   const q = $("q").value.trim(); if(!q) return;
   const out = $("out"); out.textContent = "Solving…";
@@ -337,8 +341,9 @@ async function solve(){
     d.steps.forEach((s,i) => {
       const c = card("step"), h = document.createElement("div"); h.className = "n";
       h.textContent = "Step " + (i+1);
-      const b = document.createElement("span"); b.className = "badge " + (s.verified?"ok":"bad");
-      b.textContent = s.verified ? "verified" : "unverified"; h.appendChild(b);
+      const lv = LEVELS[s.check] || LEVELS.none;
+      const b = document.createElement("span"); b.className = "badge " + lv[0];
+      b.textContent = lv[1]; h.appendChild(b);
       const why = document.createElement("div"); why.className = "why"; why.textContent = s.explain;
       const m1 = document.createElement("div"), m2 = document.createElement("div"); m1.className = m2.className = "math";
       const hl = window.katex && (s.before_hl || s.after_hl);   // marks need KaTeX; else plain LaTeX
@@ -356,8 +361,10 @@ async function solve(){
     (d.alt_forms||[]).forEach(t => { const e = document.createElement("div"); e.className = "alt"; e.textContent = t; a.appendChild(e); });
     (d.alt_walks||[]).forEach(w => { const hb = document.createElement("button"); hb.className = "how"; hb.textContent = w.title + " ▸";
       hb.onclick = () => openViewer(w.title, w.frames); addPreview(a, w.title, w.frames); a.appendChild(hb); });
-    if(!d.verified){ const w = document.createElement("div"); w.className = "note err";
-      w.textContent = "Warning: a step could not be verified."; a.appendChild(w); } out.appendChild(a);
+    if(d.check !== "exact"){ const w = document.createElement("div");
+      w.className = d.check === "sampled" ? "note warn" : "note err";
+      w.textContent = d.check === "sampled" ? "Not proven. The answer agrees at test points only."
+                                            : "Warning: at least one step was not checked."; a.appendChild(w); } out.appendChild(a);
     const paintAll = () => { cards.forEach(paintPreview); paintPreview(a); }; paintAll();
     if(cards.length > 1 || cards.length === 1){
       let shown = 1;

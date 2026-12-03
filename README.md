@@ -50,9 +50,19 @@ print(sol.pretty())     # text
 print(sol.to_json())    # JSON
 ```
 
-Every step in the JSON has `rule`, `explain`, `before`, `after`, LaTeX versions of both, and `verified`, the result of its check. It also has `walk`, a list of frames for the "Show how" pager. Frames are plain JSON, so a client can draw them itself.
+Every step in the JSON has `rule`, `explain`, `before`, `after`, LaTeX versions of both, `check` and `verified`. It also has `walk`, a list of frames for the "Show how" pager. Frames are plain JSON, so a client can draw them itself.
 
-Don't show a step to a learner if `verified` is false, or at least warn them. `Solution.verified` is true only if every step is. The checks are in `verify.py`. See the limits below for what `verified: true` means.
+`check` says how the step was checked:
+
+- `"exact"`: an exact check ran and passed.
+- `"sampled"`: the answer agrees at test points only. It is not proven.
+- `"none"`: no check ran, or the check could not decide.
+
+`verified` is true only when `check` is `"exact"`. `Solution` has the same two fields. Its `check` is the weakest of its steps and of the solver's own check of the answer, in the order exact, sampled, none.
+
+Don't show a step or an answer to a learner as proven unless `verified` is true. For `"sampled"` and `"none"`, show a warning. The web page shows "verified", "sampled, not proven" or "not checked", with a banner under the answer. The text output marks them the same way. The checks are in `verify.py`. See the limits below for what `verified: true` means.
+
+`verified` covers the maths in `before` and `after`. It does not cover the wording of `explain`.
 
 `before_hl` and `after_hl` are the LaTeX with changed parts wrapped in `\htmlClass{hl-old}{…}` and `\htmlClass{hl-new}{…}`. They are empty when nothing can be marked, so fall back to `before_latex` and `after_latex`. To render the marks, KaTeX needs `trust` set to allow `\htmlClass`. Allow only that command.
 
@@ -75,7 +85,7 @@ pytest
 
 `tests/test_web_smoke.py` runs the real server in headless Chromium through Playwright. It is skipped if Chromium isn't installed.
 
-To add a problem type, write a module with `solve_xxx(...) -> Solution` that pushes one verified `Step` per rule. Then classify it in `engine.solve` and add tests that assert `sol.verified`. For a visual, build frames in `walkthrough.py` and pass `walk=` to `make_step`.
+To add a problem type, write a module with `solve_xxx(...) -> Solution` that pushes one verified `Step` per rule. Then classify it in `engine.solve` and add tests that assert `sol.check`. A sampled check goes in as `check=V.sampled(ok)`. Exact comes only from `verified=`. For a visual, build frames in `walkthrough.py` and pass `walk=` to `make_step`.
 
 ## Known limits
 
@@ -87,8 +97,11 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Variables other than the one being solved for must be numbers. Otherwise the solver falls back to SymPy.
 - All checks use SymPy, so they are only as good as SymPy. A check that can't decide counts as a failure.
 - Steps are checked exactly where possible: equations by solution set, linear systems by row reduction, integral steps by identities on the integrand, and limits against SymPy's limit. Integral answers are also differentiated back.
-- Trig answers with `n` are tested for a range of `n` and against SymPy on [0, 2π). They are not proven for every integer.
-- The "solved by SymPy" fallbacks (`detailed: false`) are only sampled at many points. A sampled check can miss a root between points. A generic system answer is only substituted back, so a missed solution goes unnoticed.
+- Trig equation steps are exact. Each angle is checked, and every shift by a period is proved from `f(u + period) = f(u)`. The answer as a whole is `"sampled"`: the family is tested for a range of `n` and against SymPy on [0, 2π). It is not proven that no solution is missing.
+- SymPy 1.14 simplifies `tan(-pi/3 + pi*n)` for a symbolic integer `n` to the wrong value. For that reason `n` is never substituted into a check.
+- The "solved by SymPy" fallbacks (`detailed: false`) for equations, inequalities and limits are `"sampled"`. They are checked at many points, and a sampled check can miss a root between points.
+- Log equations are checked with numbers (30 digits, and a float comparison with SymPy), not exact arithmetic. They still report `"exact"`.
+- A generic system answer is substituted back exactly, but nothing shows that no solution is missing. It still reports `"exact"`.
 - Trig inequalities: one `sin`, `cos` or `tan` of a linear argument compared with a number, such as `sin(x) > 1/2` or `2cos(3x-1) <= 1`. The answer is one period plus `n` periods. Other shapes, such as `sin(x)^2 > 1/4` or `sin(x) > cos(x)`, raise `UnsupportedProblem`.
 - Those answers are proved with exact arithmetic: the roots in one period, one exactly evaluated point per arc, and the period identity. The proof relies on sin and cos being monotone on two arcs per period, and tan between poles. SymPy's own solver gives one period only, and is wrong for tan even there, so it is not used. If a check can't decide, the problem is refused.
 - Other inequalities use SymPy. If SymPy can't solve one, or a sample point contradicts its answer, the problem raises `UnsupportedProblem`.

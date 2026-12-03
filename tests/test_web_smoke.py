@@ -156,3 +156,16 @@ def test_phone_width_has_no_overflow_errors_or_external_requests(page, q):
                               "return a.left>=b.left-1&&a.right<=b.right+1})()")
         assert stage, "frame is clipped by the viewer"
     assert page.errors == [] and page.external == []
+
+
+def test_exact_answer_shows_verified_and_no_banner(page):
+    solve(page, "2x+3=11", show_all=True)
+    assert page.text_content(".step .badge") == "verified"
+    assert "Not proven" not in page.text_content(".answer") and "not checked" not in page.text_content(".answer")
+
+
+def test_sampled_answer_is_labelled_not_proven(page):
+    solve(page, "x^5-x-1=0", show_all=True)
+    assert page.text_content(".step .badge") == "sampled, not proven"
+    assert "Not proven. The answer agrees at test points only." in page.text_content(".answer")
+    assert page.errors == []

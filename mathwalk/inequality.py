@@ -238,5 +238,5 @@ def solve_inequality(l, op, r, x, problem) -> Solution:
     sol = Solution(problem=problem, type="inequality_generic", detailed=False)
     sol.steps.append(make_step("solve_with_cas", "No detailed steps for this inequality type yet; solved by computer algebra.",
                                _rel(l, op, r), set_interval_text(truth),
-                               V.ineq_agrees(_OPS[op], l, r, x, truth)))
+                               check=V.sampled(V.ineq_agrees(_OPS[op], l, r, x, truth))))
     return _finish(sol, truth, x)

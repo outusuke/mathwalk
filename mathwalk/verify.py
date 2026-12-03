@@ -91,12 +91,31 @@ def has_no_solution(eq, x, dom=R) -> bool:
         return False
 
 
-def satisfies(eq, x, value, tol=1e-9) -> bool:
+def satisfies(eq, x, value) -> bool:
     try:
         d = eq.lhs.subs(x, value) - eq.rhs.subs(x, value)
-        if is_zero(d):
-            return True
-        return abs(complex(sp.N(d))) < tol
+        return is_zero(d)
+    except Exception:
+        return False
+
+
+def periodic_members_ok(eq, x, fn, period, members) -> bool:
+    """Every m + period*n, for any integer n, solves eq."""
+    try:     # m solves eq and fn is periodic, so n is never substituted: SymPy gives tan(-pi/3 + pi*n) = sqrt(3)/3
+        u = sp.Symbol("u", real=True)
+        return sp.simplify(fn(u + period) - fn(u)) == 0 and all(satisfies(eq, x, m) for m in members)
+    except Exception:
+        return False
+
+
+def sampled(ok: bool) -> str:
+    return "sampled" if ok else "none"
+
+
+def _holds_numerically(eq, x, value, tol=1e-9) -> bool:
+    try:
+        d = eq.lhs.subs(x, value) - eq.rhs.subs(x, value)
+        return is_zero(d) or abs(complex(sp.N(d))) < tol
     except Exception:
         return False
 
@@ -196,7 +215,7 @@ def _eq_agrees(eq, x, answer_set) -> bool:
     pts = [sp.Rational(k, 2) for k in range(-40, 41)] + [sp.sqrt(2), -sp.sqrt(2), sp.pi, -sp.pi, sp.E]
     seen = 0
     try:
-        if isinstance(answer_set, sp.FiniteSet) and not all(satisfies(eq, x, r) for r in answer_set):
+        if isinstance(answer_set, sp.FiniteSet) and not all(_holds_numerically(eq, x, r) for r in answer_set):
             return False
         for t in pts:
             d = eq.lhs.subs(x, t) - eq.rhs.subs(x, t)

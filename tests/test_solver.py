@@ -105,7 +105,7 @@ def test_advanced_types():
 def test_multiple_variables_needs_var():
     with pytest.raises(UnsupportedProblem):
         solve("x+y=3")
-    assert solve("x+y=3", var="x").verified
+    assert solve("x+y=3", var="x").check == "sampled"      # SymPy fallback, only sampled
 
 
 def test_json_roundtrip():

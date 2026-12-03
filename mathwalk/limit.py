@@ -99,10 +99,11 @@ def solve_limit(f, x, a, d, problem) -> Solution:
     truth = true_limit(f, x, a, d)
     steps = sol.steps
 
-    def push(rule, why, before_f, after_txt, after_ltx, ok=False, subs=None, bf_txt=None, bf_ltx=None, walk=None):
+    def push(rule, why, before_f, after_txt, after_ltx, ok=False, subs=None, bf_txt=None, bf_ltx=None, walk=None,
+             check="none"):
         bl = bf_ltx or _LL(before_f, x, a, d)
         steps.append(Step(rule, why, bf_txt or _L(before_f, x, a, d), after_txt,
-                          bl, after_ltx, ok, subs or [], walk=walk(bl, after_ltx) if walk else []))
+                          bl, after_ltx, ok, subs or [], walk=walk(bl, after_ltx) if walk else [], check=check))
 
     def finish(val):
         sol.answer = _val(val)
@@ -258,5 +259,5 @@ def solve_limit(f, x, a, d, problem) -> Solution:
     sol.detailed = False
     push("solve_with_cas", "No detailed steps available for this limit type yet; solved by computer algebra.",
          cur, _val(truth), "\\text{does not exist}" if truth is None else fmt_latex(truth),
-         V.limit_agrees(cur, x, a, d, truth))
+         check=V.sampled(V.limit_agrees(cur, x, a, d, truth)))
     return finish(truth)

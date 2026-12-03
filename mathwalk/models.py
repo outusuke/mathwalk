@@ -244,6 +244,13 @@ def fmt_latex(obj: Any, ordered: bool = True) -> str:
     return sp.latex(obj, order=None if ordered else "none")
 
 
+CHECKS = ("none", "sampled", "exact")     # weakest first
+
+
+def weakest(*levels: str) -> str:
+    return min(levels, key=CHECKS.index)
+
+
 @dataclass
 class Step:
     rule: str            # machine-readable rule name, e.g. "subtract_both_sides"
@@ -263,8 +270,19 @@ class Step:
     # every other step gets a default pager built from its explanation and sub-steps.
     walk: list = field(default_factory=list)
     title: str = ""
+    check: str = "none"     # exact, sampled or none; verified is check == "exact"
+
+    def fail(self):
+        if self.check == "exact":
+            self.check = "none"
+        self.verified = False
 
     def __post_init__(self):
+        if self.check not in ("sampled", "none"):
+            raise ValueError(f"check must be 'sampled' or 'none', not {self.check!r}; exact comes from verified=")
+        if self.verified:
+            self.check = "exact"
+        self.verified = self.check == "exact"
         if not (self.before_hl or self.after_hl):
             self.before_hl, self.after_hl = highlight(self.before_latex, self.after_latex)
         if self.walk and (self.walk[0]["kind"] == "grid" or self.walk[0].get("wrap")):   # visual frames: add intro + outro
@@ -285,32 +303,45 @@ class Solution:
     answer: str = ""
     answer_latex: str = ""
     verified: bool = True   # all steps verified AND answer matches CAS
+    check: str = "exact"    # a solver lowers this when its own check of the answer is only sampled
     detailed: bool = True   # False => no real step-by-step support for this type
     alt_forms: list = field(default_factory=list)  # e.g. decimal / mixed number
     alt_walks: list = field(default_factory=list)  # [{'title':..., 'frames': [...]}] extra pagers, e.g. decimal form
 
+    def finalize(self) -> "Solution":
+        level = weakest(self.check, *(st.check for st in self.steps))
+        if level == "exact" and not self.verified:
+            level = "none"
+        self.check, self.verified = level, level == "exact"
+        return self
+
     def to_dict(self) -> dict:
-        return asdict(self)
+        return asdict(self.finalize())
 
     def to_json(self, **kw) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False, **kw)
 
     def pretty(self) -> str:
+        self.finalize()
+        marks = {"exact": "", "sampled": "  (sampled, not proven)", "none": "  (NOT CHECKED)"}
         lines = [f"Problem: {self.problem}   [{self.type}]", ""]
         for i, s in enumerate(self.steps, 1):
-            mark = "" if s.verified else "  (!) NOT VERIFIED"
+            mark = marks[s.check]
             lines += [f"Step {i}: {s.explain}{mark}", f"    {s.before}", f"  → {s.after}", ""]
         lines.append(f"Answer: {self.answer}")
-        if not self.verified:
-            lines.append("(!) Warning: at least one step could not be verified.")
+        if self.check == "sampled":
+            lines.append("Not proven. The answer agrees at test points only.")
+        elif self.check == "none":
+            lines.append("(!) Warning: at least one step was not checked.")
         return "\n".join(lines)
 
 
 def make_step(rule: str, explain: str, before: Any, after: Any,
-              verified: bool = False, ordered: bool = True, substeps=None, walk=None, title: str = "") -> Step:
+              verified: bool = False, ordered: bool = True, substeps=None, walk=None, title: str = "",
+              check: str = "none") -> Step:
     return Step(rule, explain, fmt(before, ordered), fmt(after, ordered),
                 fmt_latex(before, ordered), fmt_latex(after, ordered), verified, substeps or [],
-                walk=walk or [], title=title)
+                walk=walk or [], title=title, check=check)
 
 
 def sub(text: str, latex: str = "") -> dict:

@@ -159,7 +159,8 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
     sol.steps = w.steps
     ok = sp.simplify(sp.diff(F, x) - expr) == 0
     for s in sol.steps:
-        s.verified = s.verified and ok
+        if not ok:
+            s.fail()
     if len(sol.steps) > 1:
         sol.steps.append(Step("combine", "Put the pieces together (and simplify).", _I(expr, x), fmt(F),
                               _IL(expr, x), sp.latex(F), ok))

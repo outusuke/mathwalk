@@ -77,7 +77,7 @@ PROBLEMS = [
     "1/x+1/2=1", "(x+1)/(x-2)=3/(x-2)", "2/(x+1)=1/(x-3)",
     "sqrt(x+2)=x", "sqrt(2x+1)=x-1", "2^x=8", "3^x=7", "2^x=-3",
     "|2x-1|=5", "|x|+3=2", "x^3-6x^2+11x-6=0", "x^4-5x^2+4=0",
-    "sin(x)=1/2", "cos(3x-1)=0", "sin(x)=2", "2sin(x)^2-sin(x)-1=0", "tan(x)^2=3", "sin(x)^2+sin(x)+1=0",
+    "sin(x)=2", "sin(x)^2+sin(x)+1=0",
     "ln(x)=2", "ln(x)+ln(x-1)=ln(2)", "ln(x+1)-ln(x)=1", "ln(x^2)=4",
     "x+y=5, x-y=1", "2x+3y=12, x-y=1", "x+2y=4, 2x+4y=8", "x+y=1, x+y=2", "3x+2y=7, 5x-2y=1",
     "2x+3<11", "-2x+4>=10", "x+1>x", "x^2-4>0", "(x-1)/(x+2)<=0", "(x^2-4)/(x-2)>=0", "x/(x^2-4)<=0",
@@ -94,6 +94,17 @@ def test_every_step_is_verified(problem):
     s = solve(problem)
     assert s.verified, problem
     assert all(st.verified for st in s.steps), (problem, [st.rule for st in s.steps if not st.verified])
+
+
+# every step is exact, but the answer's n is only tested over a range, so the solution is sampled
+SAMPLED_PROBLEMS = ["sin(x)=1/2", "cos(3x-1)=0", "2sin(x)^2-sin(x)-1=0", "tan(x)^2=3"]
+
+
+@pytest.mark.parametrize("problem", SAMPLED_PROBLEMS)
+def test_trig_equations_are_sampled_not_exact(problem):
+    s = solve(problem)
+    assert s.check == "sampled" and not s.verified, problem
+    assert all(st.verified for st in s.steps), problem
 
 
 def test_cancelled_factor_keeps_its_restriction():
@@ -118,6 +129,9 @@ def test_u_substitution_shows_the_integrand_it_substitutes_into():
     assert all(st.verified for st in s.steps)
 
 
+SAMPLED_HELPERS = {"ineq_agrees", "eq_agrees", "limit_agrees"}
+
+
 def test_no_step_is_hardcoded_verified():
     src = pathlib.Path(__file__).parents[1] / "mathwalk"
     skip = {"models.py"}                    # defines make_step and Step
@@ -138,10 +152,20 @@ def test_no_step_is_hardcoded_verified():
             for k in node.keywords:
                 if k.arg in ("verified", "ok"):
                     arg = k.value
+                if k.arg == "check":
+                    # the level must come from V.sampled(...), never a literal string
+                    forwarded = isinstance(k.value, ast.Name) and k.value.id == "check"    # a helper passing its own parameter on
+                    if not (forwarded or (isinstance(k.value, ast.Call) and getattr(k.value.func, "attr", None) == "sampled")):
+                        offenders.append(f"{f.name}:{node.lineno} check= is not V.sampled(...)")
+                    arg = k.value
             if arg is None:
                 idx = {"Step": 6, "push": 5, "add": 6}.get(fn, 4)
                 if len(node.args) > idx:
                     arg = node.args[idx]
+            if arg is not None and any(isinstance(n, ast.Attribute) and n.attr in SAMPLED_HELPERS
+                                       for n in ast.walk(arg)) and not (
+                    isinstance(arg, ast.Call) and getattr(arg.func, "attr", None) == "sampled"):
+                offenders.append(f"{f.name}:{node.lineno} sampled check passed as verified")
             literal_true = isinstance(arg, ast.Constant) and arg.value is True
             if literal_true or (arg is None and fn in strict):
                 offenders.append(f"{f.name}:{node.lineno}")

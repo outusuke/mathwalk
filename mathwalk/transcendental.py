@@ -105,7 +105,7 @@ def solve_trig(eq, x, problem):
     sol.steps.append(make_step("add_periods", f"{name} repeats every {per_txt}, so add {per_txt}·n (n = any integer) to every angle.",
                                [_eq(arg, f_) for f_ in fam],
                                [_eq(arg, g_) for g_ in gen],
-                               all(V.satisfies(base, theta, g_.subs(n, k_)) for g_ in gen for k_ in range(-3, 4)),
+                               V.periodic_members_ok(base, theta, fn, period, fam),
                                walk=TW.periods_walk(name, arg, c, fam, period, [_eq(arg, f_) for f_ in fam],
                                                     [_eq(arg, g_) for g_ in gen],
                                                     f"{name} repeats every {per_txt}, so add {per_txt}·n (n = any integer) to every angle."),
@@ -140,7 +140,8 @@ def solve_trig(eq, x, problem):
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(v)}" for v in xs) + r"\quad (n\in\mathbb{Z})"
     if in_range:
         sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in in_range)]
-    sol.verified = ok and all(s.verified for s in sol.steps)
+    sol.check = V.sampled(ok)       # n in -30..30 and one period against SymPy; not a proof for every integer n
+    sol.verified = all(s.verified for s in sol.steps)
     return sol
 
 
@@ -191,7 +192,7 @@ def _solve_trig_poly(eq, x, problem):
             st.explain = (f"For u = {fmt(r_)}: " if first else "") + st.explain
             first = False
             sol.steps.append(st)
-        ok = ok and sub_sol.verified
+        ok = ok and sub_sol.check == "sampled" and sub_sol.verified
         xs_all += getattr(sub_sol, "_xs", [])
     if not xs_all:
         sol.answer = sol.answer_latex = "No solution"
@@ -217,7 +218,8 @@ def _solve_trig_poly(eq, x, problem):
     sol.answer = "   or   ".join(f"x = {fmt(v)}" for v in xs_all) + "   (n = any integer)"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(v)}" for v in xs_all) + r"\quad (n\in\mathbb{Z})"
     sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in mine)]
-    sol.verified = ok and all(s_.verified for s_ in sol.steps)
+    sol.check = V.sampled(ok)
+    sol.verified = all(s_.verified for s_ in sol.steps)
     return sol
 
 

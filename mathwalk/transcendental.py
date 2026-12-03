@@ -358,7 +358,7 @@ def solve_log(eq, x, problem):
         sol.steps.append(make_step("solve_algebraic", "Solve the resulting equation.", cur,
                                    "   or   ".join(f"{x} = {fmt(r)}" for r in cands) or "no candidates",
                                    V.roots_are(cur, cands, x), substeps=subs2))
-    good = [r for r in cands if r.is_real and all(sp.N(a.subs(x, r)) > 0 for a in args)]
+    good = [r for r in cands if r.is_real and all(V.exact_sign(a.subs(x, r)) == 1 for a in args)]
     bad = [r for r in cands if r not in good]
     if bad:
         sol.steps.append(make_step(
@@ -368,15 +368,16 @@ def solve_log(eq, x, problem):
             all((r in good) == (dom.contains(r) == sp.true) for r in cands),
             substeps=[sub(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)} is outside the domain, so it is extraneous.") for r in bad]))
     # numeric check in the original
-    chk, agree = [], True
+    chk, agree, exact = [], True, True
     for r in good:
         l, rr = sp.N(eq.lhs.subs(x, r)), sp.N(eq.rhs.subs(x, r))
         mark = abs(l - rr) < 1e-9
         hp = abs(sp.N(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), 30)) < 1e-25   # higher precision than the mark above
         agree = agree and mark and hp
+        exact = exact and V.is_zero(sp.expand_log(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), force=True))    # r is inside the domain
         chk.append(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}: {sp.N(l, 4)} = {sp.N(rr, 4)} {'✓' if mark else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.", eq,
-                               "   and   ".join(chk) or "no solutions", agree))
+                               "   and   ".join(chk) or "no solutions", exact, check=V.sampled(agree)))
     sol.answer = "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "No solution"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(r)}" for r in good) or "No solution"
     if good:

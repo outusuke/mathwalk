@@ -334,6 +334,23 @@ def trig_arcs(fn, c):
         return None
 
 
+def trig_eq_proof(fn, c, members) -> bool:
+    """Exact proof that fn(u) = c holds exactly for members + n*period; undecided counts as failed."""
+    try:
+        u = sp.Symbol("u", real=True)
+        a = trig_arcs(fn, c)
+        if a is None or sp.simplify(fn(u + a["period"]) - fn(u)) != 0:
+            return False
+
+        def same_class(p, q):
+            return sp.simplify((p - q) / a["period"]).is_integer is True
+
+        return (all(any(same_class(r, m) for m in members) for r in a["roots"])
+                and all(any(same_class(r, m) for r in a["roots"]) for m in members))
+    except Exception:
+        return False
+
+
 def trig_ineq_proof(fn, c, op, claim) -> bool:
     """Exact proof that {u : fn(u) op c} is `claim` repeated every period. claim is "none", "all" or
     (lo, hi, lo_open, hi_open) inside [s, s + period], s the first root.

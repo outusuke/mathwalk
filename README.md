@@ -97,7 +97,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Variables other than the one being solved for must be numbers. Otherwise the solver falls back to SymPy.
 - All checks use SymPy, so they are only as good as SymPy. A check that can't decide counts as a failure.
 - Steps are checked exactly where possible: equations by solution set, linear systems by row reduction, integral steps by identities on the integrand, and limits against SymPy's limit. Integral answers are also differentiated back.
-- Trig equation steps are exact. Each angle is checked, and every shift by a period is proved from `f(u + period) = f(u)`. The answer as a whole is `"sampled"`: the family is tested for a range of `n` and against SymPy on [0, 2π). It is not proven that no solution is missing.
+- Trig equation answers are proved with exact arithmetic, as trig inequalities are: the roots in one period must match the answer's angles modulo the period, and every shift by a period is proved from `f(u + period) = f(u)`. The proof relies on sin and cos being monotone on two arcs per period, and tan between poles. If it can't decide, the answer is `"sampled"`: it is tested for a range of `n` and against SymPy on [0, 2π).
 - SymPy 1.14 simplifies `tan(-pi/3 + pi*n)` for a symbolic integer `n` to the wrong value. For that reason `n` is never substituted into a check.
 - The "solved by SymPy" fallbacks (`detailed: false`) for equations, inequalities and limits are `"sampled"`. They are checked at many points, and a sampled check can miss a root between points.
 - Log equations are checked with numbers (30 digits, and a float comparison with SymPy), not exact arithmetic. They still report `"exact"`.

@@ -77,7 +77,7 @@ PROBLEMS = [
     "1/x+1/2=1", "(x+1)/(x-2)=3/(x-2)", "2/(x+1)=1/(x-3)",
     "sqrt(x+2)=x", "sqrt(2x+1)=x-1", "2^x=8", "3^x=7", "2^x=-3",
     "|2x-1|=5", "|x|+3=2", "x^3-6x^2+11x-6=0", "x^4-5x^2+4=0",
-    "sin(x)=2", "sin(x)^2+sin(x)+1=0",
+    "sin(x)=1/2", "cos(3x-1)=0", "sin(x)=2", "2sin(x)^2-sin(x)-1=0", "tan(x)^2=3", "sin(x)^2+sin(x)+1=0",
     "ln(x)=2", "ln(x)+ln(x-1)=ln(2)", "ln(x+1)-ln(x)=1", "ln(x^2)=4",
     "x+y=5, x-y=1", "2x+3y=12, x-y=1", "x+2y=4, 2x+4y=8", "x+y=1, x+y=2", "3x+2y=7, 5x-2y=1",
     "2x+3<11", "-2x+4>=10", "x+1>x", "x^2-4>0", "(x-1)/(x+2)<=0", "(x^2-4)/(x-2)>=0", "x/(x^2-4)<=0",
@@ -96,15 +96,11 @@ def test_every_step_is_verified(problem):
     assert all(st.verified for st in s.steps), (problem, [st.rule for st in s.steps if not st.verified])
 
 
-# every step is exact, but the answer's n is only tested over a range, so the solution is sampled
-SAMPLED_PROBLEMS = ["sin(x)=1/2", "cos(3x-1)=0", "2sin(x)^2-sin(x)-1=0", "tan(x)^2=3"]
-
-
-@pytest.mark.parametrize("problem", SAMPLED_PROBLEMS)
-def test_trig_equations_are_sampled_not_exact(problem):
-    s = solve(problem)
-    assert s.check == "sampled" and not s.verified, problem
-    assert all(st.verified for st in s.steps), problem
+def test_trig_equation_falls_back_to_sampled_when_the_proof_fails(monkeypatch):
+    monkeypatch.setattr(V, "trig_eq_proof", lambda *a: False)
+    for q in ("sin(x)=1/2", "2sin(x)^2-sin(x)-1=0"):
+        s = solve(q)
+        assert s.check == "sampled" and not s.verified and all(st.verified for st in s.steps), q
 
 
 def test_cancelled_factor_keeps_its_restriction():

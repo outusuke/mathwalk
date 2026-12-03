@@ -14,8 +14,7 @@ def circles(sol):
 @pytest.mark.parametrize("q", QS)
 def test_trig_pages_well_formed(q):
     s = solve(q)
-    assert s.check == "sampled" and not s.verified and s.detailed     # n is only tested over a range
-    assert all(st.verified for st in s.steps)
+    assert s.verified and s.detailed
     cs = circles(s)
     assert cs
     for f in cs:

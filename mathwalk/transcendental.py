@@ -140,7 +140,8 @@ def solve_trig(eq, x, problem):
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(v)}" for v in xs) + r"\quad (n\in\mathbb{Z})"
     if in_range:
         sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in in_range)]
-    sol.check = V.sampled(ok)       # n in -30..30 and one period against SymPy; not a proof for every integer n
+    if not (ok and V.trig_eq_proof(fn, c, fam)):     # the numeric scan must agree with the proof too
+        sol.check = V.sampled(ok)
     sol.verified = all(s.verified for s in sol.steps)
     return sol
 
@@ -178,21 +179,22 @@ def _solve_trig_poly(eq, x, problem):
         sol.answer = sol.answer_latex = "No solution"
         sol.verified = sp.solveset(eq, x, R) == sp.S.EmptySet
         return sol
-    xs_all, ok = [], True
+    xs_all, ok, proved = [], True, True
     for r_ in roots:
         sub_sol = solve_trig(_eq(t, r_), x, f"{fmt(t)} = {fmt(r_)}")
         if sub_sol is None:
             return None
         if name != "tan" and (r_ > 1 or r_ < -1):
             sol.steps.append(make_step("reject_u", f"u = {fmt(r_)} is rejected: {name} only takes values between −1 and 1.",
-                                       _eq(t, r_), "no solution", bool(abs(sp.N(r_)) > 1)))
+                                       _eq(t, r_), "no solution", V.exact_sign(r_ ** 2 - 1) == 1))
             continue
         first = True
         for st in sub_sol.steps:
             st.explain = (f"For u = {fmt(r_)}: " if first else "") + st.explain
             first = False
             sol.steps.append(st)
-        ok = ok and sub_sol.check == "sampled" and sub_sol.verified
+        ok = ok and sub_sol.check != "none" and sub_sol.verified
+        proved = proved and sub_sol.check == "exact" and sub_sol.verified
         xs_all += getattr(sub_sol, "_xs", [])
     if not xs_all:
         sol.answer = sol.answer_latex = "No solution"
@@ -218,7 +220,8 @@ def _solve_trig_poly(eq, x, problem):
     sol.answer = "   or   ".join(f"x = {fmt(v)}" for v in xs_all) + "   (n = any integer)"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"x = {fmt_latex(v)}" for v in xs_all) + r"\quad (n\in\mathbb{Z})"
     sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in mine)]
-    sol.check = V.sampled(ok)
+    if not (ok and proved):
+        sol.check = V.sampled(ok)
     sol.verified = all(s_.verified for s_ in sol.steps)
     return sol
 

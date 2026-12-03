@@ -49,7 +49,7 @@ def test_lhopital_is_named():
 @pytest.mark.parametrize("q", ["sin(x)=1/2", "2cos(x)=1", "tan(x)=1", "sin(2x)=sqrt(3)/2",
                                "cos(3x-1)=0", "sin(x)=-1/2", "2sin(x)+1=0"])
 def test_trig(q):
-    s = ok(q, "n", "trig_equation", level="sampled")      # n is only tested over a range
+    s = ok(q, "n", "trig_equation")
     assert s.detailed and "ImageSet" not in s.answer
 
 
@@ -82,7 +82,7 @@ def test_trig_polynomial_substitution():
     for p in ["sin(x)^2=1/4", "2sin(x)^2-sin(x)-1=0", "cos(x)^2=1",
               "tan(x)^2=3", "2cos(x)^2+cos(x)-1=0"]:
         s = solve(p)
-        assert s.type == "trig_equation" and s.check == "sampled" and all(st.verified for st in s.steps), p
+        assert s.type == "trig_equation" and s.verified and all(st.verified for st in s.steps), p
     assert solve("sin(x)^2=2").answer == "No solution"
     assert solve("sin(x)^2+1=0").answer == "No solution"
 

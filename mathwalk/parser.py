@@ -13,6 +13,15 @@ _T = standard_transformations + (implicit_multiplication_application, convert_xo
 _T_EXACT = _T + (rationalize,)       # decimal literals become exact Rationals (12.5 -> 25/2), never binary floats
 _DECIMAL = re.compile(r"(?<![\w.])(?:\d+\.\d*|\.\d+)")
 
+_NAMES = (
+    "Symbol Function Integer Float Rational Add Mul Pow factorial factorial2 E I pi oo Abs sqrt cbrt root exp log ln "
+    "sin cos tan cot sec csc asin acos atan acot asec acsc atan2 sinh cosh tanh coth sech csch asinh acosh atanh "
+    "sign floor ceiling Min Max Heaviside"
+).split()
+# parse_expr evals its input, so it only gets these names and no builtins
+_NAMESPACE = {"__builtins__": {}, **{n: getattr(sp, n) for n in _NAMES}, "abs": sp.Abs, "max": sp.Max, "min": sp.Min}
+_FORBIDDEN = re.compile(r"__|[\"'`\[\]{}:;@\\]|\.\s*[A-Za-z_]|\blambda\b")
+
 _REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2", "³": "^3", "π": " pi "}
 
 
@@ -38,9 +47,12 @@ def has_decimals(text: str) -> bool:
 
 
 def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
+    src = normalize(text)
+    if _FORBIDDEN.search(src):
+        raise ParseError(f"Could not parse {text!r}: that input uses characters or names that are not allowed")
     try:
-        return parse_expr(normalize(text), transformations=_T_EXACT if exact else _T, evaluate=evaluate,
-                          local_dict={"e": sp.E})
+        return parse_expr(src, transformations=_T_EXACT if exact else _T, evaluate=evaluate,
+                          global_dict=dict(_NAMESPACE), local_dict={"e": sp.E})
     except Exception as exc:  # SyntaxError, TokenError, TypeError...
         raise ParseError(f"Could not parse {text!r}: {exc}") from exc
 

@@ -9,7 +9,7 @@ from sympy.calculus.util import continuous_domain
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from . import verify as V
-from .parser import parse
+from .parser import ParseError, parse
 from .walks import ineq_sign_walk, ineq_answer_frame, ineq_const_walk
 from .walkthrough import tex_frame
 
@@ -20,7 +20,7 @@ _LATEX = {"<": "<", "<=": r"\le", ">": ">", ">=": r"\ge"}
 REL_RE = re.compile(r"(<=|>=|≤|≥|<|>)")
 
 
-class NotInequality(ValueError):
+class NotInequality(ParseError):
     pass
 
 

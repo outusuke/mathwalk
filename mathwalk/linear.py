@@ -91,7 +91,7 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
 
     pl, pr = sp.Poly(l, x), sp.Poly(r, x)
     dens = [c.q for c in (*pl.all_coeffs(), *pr.all_coeffs()) if c.is_Rational]
-    lcd = sp.ilcm(*dens) if dens else 1
+    lcd = sp.ilcm(1, *dens)
     if lcd > 1:
         new_l, new_r = sp.expand(l * lcd), sp.expand(r * lcd)
         said, bal = balance(cur, _eq(new_l, new_r), "*", lcd)

@@ -51,10 +51,13 @@ def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
     if _FORBIDDEN.search(src):
         raise ParseError(f"Could not parse {text!r}: that input uses characters or names that are not allowed")
     try:
-        return parse_expr(src, transformations=_T_EXACT if exact else _T, evaluate=evaluate,
-                          global_dict=dict(_NAMESPACE), local_dict={"e": sp.E})
+        out = parse_expr(src, transformations=_T_EXACT if exact else _T, evaluate=evaluate,
+                         global_dict=dict(_NAMESPACE), local_dict={"e": sp.E})
     except Exception as exc:  # SyntaxError, TokenError, TypeError...
         raise ParseError(f"Could not parse {text!r}: {exc}") from exc
+    if isinstance(out, (tuple, sp.Tuple)):
+        raise ParseError(f"Could not parse {text!r}: write decimals with a point (2.5), not a comma")
+    return out
 
 
 def parse_latex(text: str) -> sp.Basic:

@@ -428,7 +428,7 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
         elif node.is_Mul:
             rule, label = "multiply", "Multiply"
         if node.is_Pow and node.exp == sp.Rational(1, 2) and not value.is_Rational:
-            k = max(f for f in range(int(sp.sqrt(node.base)), 0, -1) if node.base % (f * f) == 0)
+            k = max((f for f in range(int(sp.sqrt(node.base)), 0, -1) if node.base % (f * f) == 0), default=1)
             rule = "simplify_radical"
             label = (f"Simplify the root: take out the perfect square {k*k} (since {fmt(node.base)} = {k*k}·{node.base // (k*k)})"
                      if k > 1 else "Simplify the root")

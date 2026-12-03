@@ -102,7 +102,8 @@ def blowup_walk(num, den, x, a, r, l, d, bl, why):
           tex_frame(rf"\lim_{{{L(x)}\to {L(a)}^-}} = {new(L(l))}", f"From the left ({x} slightly smaller than {a}) the value is {side(l)}.")]
     if d == "+-":
         same = sp.simplify(r - l) == 0
-        fr.append(tex_frame(rf"{L(r)} \;{'=' if same else r'\ne'}\; {L(l)}",
+        rel = "=" if same else r"\ne"
+        fr.append(tex_frame(rf"{L(r)} \;{rel}\; {L(l)}",
                             "Both sides agree, so the two-sided limit exists." if same else
                             "The two sides disagree, so the two-sided limit does not exist."))
     return fr
@@ -152,7 +153,8 @@ def table_frames(f, x, a, d, val) -> list:
         cap = "The values grow without bound, so the limit is " + ("+∞." if val == sp.oo else "−∞.")
     else:
         cap = f"The values get closer and closer to {val}, so the limit is {val}."
-    fr.append(tex_frame(rf"\lim = {L(val) if val is not None else r'\text{does not exist}'}", cap))
+    shown = L(val) if val is not None else r"\text{does not exist}"
+    fr.append(tex_frame(rf"\lim = {shown}", cap))
     return fr
 
 

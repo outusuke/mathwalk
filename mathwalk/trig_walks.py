@@ -34,9 +34,13 @@ def guide(name, c):
     return {"fn": name, "value": _f(c), "label": lab(c)}
 
 
+def _theta(arg):
+    return None if arg.is_Symbol else "θ = " + fmt(arg).replace("*", "")
+
+
 def inverse_walk(name, arg, c, th, iso, result, why):
     g = guide(name, c)
-    var = None if arg.is_Symbol else f"θ = {fmt(arg).replace(chr(42), "")}"
+    var = _theta(arg)
     intro, outro = _intro_outro(fmt_latex(iso), fmt_latex(result), why)
     ang = _f(th)
     pts = [{"angle": ang, "label": lab(th), "state": "new"}]
@@ -51,7 +55,7 @@ def inverse_walk(name, arg, c, th, iso, result, why):
 
 def second_walk(name, arg, c, th, fam, before, after, why):
     g = guide(name, c)
-    var = None if arg.is_Symbol else f"θ = {fmt(arg).replace(chr(42), "")}"
+    var = _theta(arg)
     intro, outro = _intro_outro(fmt_latex(before), fmt_latex(after), why)
     pts = [{"angle": _f(f_), "label": lab(f_), "state": "plain" if i == 0 else "new"} for i, f_ in enumerate(fam)]
     return [intro, circle_frame(g, pts, why, var=var), outro]
@@ -59,7 +63,7 @@ def second_walk(name, arg, c, th, fam, before, after, why):
 
 def periods_walk(name, arg, c, fam, period, before, after, why):
     g = guide(name, c)
-    var = None if arg.is_Symbol else f"θ = {fmt(arg).replace(chr(42), "")}"
+    var = _theta(arg)
     intro, outro = _intro_outro(fmt_latex(before), fmt_latex(after), why)
     allv = list(fam)
     if name == "tan":

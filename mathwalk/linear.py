@@ -65,7 +65,8 @@ def _check_walk(eq, x, v, ph, lv, rv):
         if len(chain) > 1:
             frames.append(tex_frame(" = ".join(chain), f"Work out the {name} side."))
     ok = lv == rv
-    frames.append(tex_frame(rf"{sp.latex(lv)} = {sp.latex(rv)} \;{{{'\\checkmark' if ok else '\\times'}}}",
+    tick = r"\checkmark" if ok else r"\times"
+    frames.append(tex_frame(rf"{sp.latex(lv)} = {sp.latex(rv)} \;{{{tick}}}",
                             "Both sides are equal, so the answer is correct." if ok else "The sides differ, so this is not a solution."))
     return frames
 

@@ -39,22 +39,10 @@ def _disc_substeps(a, b, c, D):
     return out
 
 
-def _pairs(n):
-    """All integer pairs (p, q), p <= q, with p*q = n (n != 0)."""
-    out = []
-    for d in range(1, abs(n) + 1):
-        if n % d == 0:
-            e = n // d
-            for p, q in ((d, e), (-d, -e)):
-                if p <= q and (p, q) not in out:
-                    out.append((p, q))
-    return sorted(out)
-
-
 def _find_pair(prod, total):
     """Substeps for 'find two numbers that multiply to prod and add to total'."""
     lines, found = [], None
-    for p, q in _pairs(prod):
+    for p, q in walks.factor_pairs(prod):
         ok = p + q == total
         lines.append(f"{p} × {q} = {prod}, sum {p + q}" + ("  ✓" if ok else ""))
         if ok:

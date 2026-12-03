@@ -29,17 +29,17 @@ def mark(ok: bool) -> str:
 
 
 # --------------------------------------------------------------------------- quadratics
-def _pairs(n: int):
+def factor_pairs(n: int):
+    """All integer pairs (p, q), p <= q, with p*q = n (n != 0)."""
     out = set()
-    for d in range(1, abs(n) + 1):
-        if n % d == 0:
-            for p, q in ((d, n // d), (-d, -n // d)):
-                out.add((min(p, q), max(p, q)))
+    for d in sp.divisors(abs(n)):
+        for p, q in ((d, n // d), (-d, -n // d)):
+            out.add((min(p, q), max(p, q)))
     return sorted(out)
 
 
 def _pair_table(prod: int, total: int):
-    pairs = _pairs(prod)
+    pairs = factor_pairs(prod)
     hit = next(((p, q) for p, q in pairs if p + q == total), None)
     if hit is None:
         return None, ""

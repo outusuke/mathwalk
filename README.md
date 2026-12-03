@@ -94,7 +94,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Limits of 0·∞, ∞−∞ and 1^∞ fall back to SymPy.
 - Grid pages cover whole-number and decimal arithmetic. Other types use the tex pager.
 - A "simplify" step only appears when the result is strictly shorter.
-- Variables other than the one being solved for must be numbers. Otherwise the solver falls back to SymPy.
+- Variables other than the one being solved for must be numbers, except in an equation linear in `x` whose `x` coefficient is a nonzero number, such as `x + y = 3` with `var="x"`. That gives `x = 3 - y`, proved for every value of `y`. Other equations with extra letters fall back to SymPy, where the answer is sampled and may not hold for every value of the letters.
 - All checks use SymPy, so they are only as good as SymPy. A check that can't decide counts as a failure.
 - Steps are checked exactly where possible: equations by solution set, linear systems by row reduction, integral steps by identities on the integrand, and limits against SymPy's limit. Integral answers are also differentiated back.
 - Trig equation answers are proved with exact arithmetic, as trig inequalities are: the roots in one period must match the answer's angles modulo the period, and every shift by a period is proved from `f(u + period) = f(u)`. The proof relies on sin and cos being monotone on two arcs per period, and tan between poles. If it can't decide, the answer is `"sampled"`: it is tested for a range of `n` and against SymPy on [0, 2π).

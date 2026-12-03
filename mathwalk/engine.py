@@ -103,7 +103,7 @@ def _solve(problem: str, var: str | None = None) -> Solution:
         eq = parse_equation(text)
         x = _pick_var(eq.lhs + eq.rhs, var)
         if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
-            return _generic_equation(eq, x, problem)
+            return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)
         try:
             deg = sp.Poly(sp.expand(eq.lhs - eq.rhs), x).degree()
         except sp.PolynomialError:
@@ -145,6 +145,28 @@ def _advanced(eq, x, problem):
         if r is not None:
             return r
     return _generic_equation(eq, x, problem)
+
+
+def _linear_in_parameters(eq, x, problem):
+    """a·x + g = 0 with a a nonzero number and g holding other letters: x = -g/a for every value of those letters."""
+    f = sp.expand(eq.lhs - eq.rhs)
+    if not f.free_symbols - {x}:
+        return None
+    try:
+        a, g = sp.Poly(f, x).all_coeffs() if sp.Poly(f, x).degree() == 1 else (None, None)
+    except sp.PolynomialError:
+        return None
+    if a is None or a.free_symbols or a == 0:
+        return None
+    s = sp.simplify(-g / a)
+    sol = Solution(problem=problem, type="linear_equation")
+    sol.steps.append(make_step("solve_for_variable",
+                               f"The equation is linear in {fmt(x)}. Move the other terms to the right"
+                               + (f" and divide by {fmt(a)}." if a != 1 else "."),
+                               eq, sp.Eq(x, s, evaluate=False), V.is_zero(f - a * (x - s))))
+    sol.answer, sol.answer_latex = fmt(sp.Eq(x, s, evaluate=False)), fmt_latex(sp.Eq(x, s, evaluate=False))
+    sol.verified = sol.steps[0].verified
+    return sol
 
 
 def _generic_equation(eq, x, problem) -> Solution:

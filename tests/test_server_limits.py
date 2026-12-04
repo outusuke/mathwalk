@@ -1,3 +1,4 @@
+import json
 import socket
 import threading
 import urllib.error
@@ -51,3 +52,22 @@ def test_stalled_client_is_dropped(monkeypatch):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_several_variables_error_lists_them_for_the_page(url):
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(url + "/api/solve?q=2x%2By%3D10")
+    body = json.loads(e.value.read())
+    assert e.value.code == 400 and body["variables"] == ["x", "y"]
+
+
+def test_chosen_variable_is_used(url):
+    d = json.load(urllib.request.urlopen(url + "/api/solve?q=2x%2By%3D10&var=y"))
+    assert d["answer"] == "y = 10 - 2*x"
+
+
+@pytest.mark.parametrize("bad", ["x%20y", "1x", "x%3B", "a" * 17])
+def test_variable_name_is_validated(url, bad):
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(url + "/api/solve?q=2x%2By%3D10&var=" + bad)
+    assert e.value.code == 400

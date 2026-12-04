@@ -6,6 +6,7 @@
 import argparse
 import json
 import multiprocessing as mp
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +27,9 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 
        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
+_VAR_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,15}")
+
+
 def _worker(conn, q, var):
     try:
         import resource
@@ -35,7 +39,10 @@ def _worker(conn, q, var):
     try:
         conn.send((200, solve(q, var=var).to_dict()))
     except (UnsupportedProblem, ParseError) as exc:
-        conn.send((400, {"error": str(exc)}))
+        body = {"error": str(exc)}
+        if getattr(exc, "variables", None):
+            body["variables"] = exc.variables
+        conn.send((400, body))
     except MemoryError:
         conn.send((500, {"error": "That problem is too large to solve."}))
     except Exception as exc:
@@ -103,8 +110,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8", {"Content-Security-Policy": CSP})
         if url.path == "/api/solve":
             q = parse_qs(url.query).get("q", [""])[0]
-            var = parse_qs(url.query).get("var", [None])[0]
-            code, data = solve_isolated(q, var or None)
+            var = parse_qs(url.query).get("var", [None])[0] or None
+            if var is not None and not _VAR_NAME.fullmatch(var):
+                return self._send(400, json.dumps({"error": "That is not a valid variable name."}).encode(), "application/json")
+            code, data = solve_isolated(q, var)
             return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json",
                               {"Retry-After": "2"} if code == 503 else None)
         if url.path.startswith("/vendor/"):

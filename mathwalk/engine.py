@@ -24,7 +24,9 @@ from . import transcendental
 
 
 class UnsupportedProblem(ValueError):
-    pass
+    def __init__(self, message, variables=None):
+        super().__init__(message)
+        self.variables = variables
 
 
 _DERIV_RE = re.compile(
@@ -58,8 +60,8 @@ def _pick_var(expr, var: str | None) -> sp.Symbol:
         return syms[0]
     if not syms:
         raise UnsupportedProblem("No variable found.")
-    names = ", ".join(s.name for s in syms)
-    raise UnsupportedProblem(f"Several variables ({names}); pass var='...' to choose one.")
+    names = [s.name for s in syms]
+    raise UnsupportedProblem(f"This has several variables ({', '.join(names)}). Choose which one to solve for.", names)
 
 
 def solve(problem: str, var: str | None = None) -> Solution:

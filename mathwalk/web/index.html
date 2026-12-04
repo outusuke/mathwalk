@@ -332,17 +332,26 @@ $("viewer").addEventListener("touchend", e => { const d = e.changedTouches[0].cl
 const LEVELS = {exact: ["ok", "verified"], sampled: ["warn", "sampled, not proven"], none: ["bad", "not checked"]};
 
 let inflight = null;
-async function solve(){
+async function solve(varName){
   const q = $("q").value.trim(); if(!q) return;
   const out = $("out"); out.textContent = "Solving…";
   if(inflight) inflight.abort();
   const ctl = inflight = new AbortController();
   try{
-    const r = await fetch("/api/solve?q=" + encodeURIComponent(q), {signal: ctl.signal});
+    const r = await fetch("/api/solve?q=" + encodeURIComponent(q) + (varName ? "&var=" + encodeURIComponent(varName) : ""),
+                          {signal: ctl.signal});
     let d;
     try{ d = await r.json(); }catch(_){ out.textContent = "The server sent an unexpected response (" + r.status + "). Try again."; return; }
     out.textContent = "";
-    if(d.error){ const c = card(); c.innerHTML = '<span class="err"></span>'; c.firstChild.textContent = d.error; out.appendChild(c); return; }
+    if(d.error){
+      const c = card(); c.innerHTML = '<span class="err"></span>'; c.firstChild.textContent = d.error;
+      if(Array.isArray(d.variables)){
+        const row = document.createElement("div"); row.className = "ex";
+        d.variables.forEach(v => { const b = document.createElement("button"); b.textContent = "Solve for " + v; b.onclick = () => solve(v); row.appendChild(b); });
+        c.appendChild(row);
+      }
+      out.appendChild(c); return;
+    }
     if(!d.detailed){ const c = card(); c.innerHTML = '<span class="note">No detailed steps for this type yet — answer only.</span>'; out.appendChild(c); }
     d.steps.forEach((s,i) => {
       const c = card("step"), h = document.createElement("div"); h.className = "n";
@@ -386,7 +395,7 @@ async function solve(){
   }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
 }
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
-$("go").onclick = solve; $("q").addEventListener("keydown", e => e.key === "Enter" && solve());
+$("go").onclick = () => solve(); $("q").addEventListener("keydown", e => e.key === "Enter" && solve());
 </script>
 </body>
 </html>

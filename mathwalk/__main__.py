@@ -14,7 +14,8 @@ def main() -> int:
     try:
         sol = solve(args.problem, var=args.var)
     except (UnsupportedProblem, ParseError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        print(f"error: {exc}" + (" Use --var, e.g. --var " + exc.variables[0] + "." if getattr(exc, "variables", None) else ""),
+              file=sys.stderr)
         return 2
     print(sol.to_json(indent=2) if args.json else sol.pretty())
     if args.walk and not args.json:

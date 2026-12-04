@@ -214,3 +214,16 @@ def test_a_slow_earlier_answer_does_not_replace_a_newer_one(page):
             pass
     page.wait_for_timeout(500)
     assert "5" in page.inner_text(".answer") and "OLD" not in page.inner_text("#out")
+
+
+def test_two_variables_offer_a_choice_and_solving_for_one_works(page):
+    page.goto(page.base)
+    page.fill("#q", "2x + y = 10")
+    page.click("#go")
+    page.wait_for_selector("button:has-text('Solve for y')")
+    assert page.locator("button:has-text('Solve for x')").count() == 1
+    with page.expect_request(lambda r: "var=y" in r.url):
+        page.click("button:has-text('Solve for y')")
+    page.wait_for_selector(".step")
+    assert page.locator("button:has-text('Solve for')").count() == 0
+    assert page.locator(".err").count() == 0

@@ -325,7 +325,7 @@ def solve_log(eq, x, problem):
     step0 = _eq(lhs_expr, rhs_val)
     if fmt(step0) != fmt(eq):
         sol.steps.append(make_step("collect_logs", "Collect the logarithms on one side and the numbers on the other.",
-                                   eq, step0, V.is_zero(eq.lhs - eq.rhs - (step0.lhs - step0.rhs))))
+                                   eq, step0, V.is_zero(eq.lhs - eq.rhs - (step0.lhs - step0.rhs), positive_logs=True)))
     def pw(a, c):
         return a if c == 1 else sp.Pow(a, c, evaluate=False)
     pos = [(c, a) for c, a in terms if c > 0]
@@ -343,7 +343,7 @@ def solve_log(eq, x, problem):
     merged = f"log({fmt(merged_arg)}) = {fmt(rhs_val)}"
     if len(terms) > 1 or terms[0][0] != 1:
         sol.steps.append(make_step("combine_logs", "Combine the logarithms into one.", step0, merged,
-                                   V.is_zero(lhs_expr - sp.log(merged_arg.expr)), substeps=subs))
+                                   V.is_zero(lhs_expr - sp.log(merged_arg.expr), positive_logs=True), substeps=subs))
     exp_val = sp.exp(rhs_val)
     expo = f"{fmt(merged_arg)} = {fmt(exp_val)}"
     sol.steps.append(make_step(
@@ -357,12 +357,12 @@ def solve_log(eq, x, problem):
         cleared = _eq(sp.expand(num), sp.expand(exp_val * den))
         said, bal = balance(sp.Eq(merged_arg.expr, exp_val, evaluate=False), cleared, "*", den)
         sol.steps.append(make_step("clear_denominator", f"{said}.", expo, cleared,
-                                   V.is_zero(merged_arg.expr - lhs_new) and sp.simplify(lhs_new * den - num) == 0 and bal))
+                                   V.is_zero(merged_arg.expr - lhs_new, positive_logs=True) and sp.simplify(lhs_new * den - num) == 0 and bal))
     else:
         cleared = _eq(sp.expand(lhs_new), exp_val)
         if fmt(cleared) != expo:
             sol.steps.append(make_step("expand", "Expand.", expo, cleared,
-                                       V.is_zero(merged_arg.expr - cleared.lhs) and cleared.rhs == exp_val))
+                                       V.is_zero(merged_arg.expr - cleared.lhs, positive_logs=True) and cleared.rhs == exp_val))
     cur = cleared
     try:
         cands, subs2 = _inner(cur, x)
@@ -390,7 +390,7 @@ def solve_log(eq, x, problem):
         mark = abs(l - rr) < 1e-9
         hp = abs(sp.N(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), 30)) < 1e-25   # higher precision than the mark above
         agree = agree and mark and hp
-        exact = exact and V.is_zero(sp.expand_log(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), force=True))    # r is inside the domain
+        exact = exact and V.is_zero(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), positive_logs=True)    # r is inside the domain
         chk.append(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}: {sp.N(l, 4)} = {sp.N(rr, 4)} {'✓' if mark else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.", eq,
                                "   and   ".join(chk) or "no solutions", exact, check=V.sampled(agree)))

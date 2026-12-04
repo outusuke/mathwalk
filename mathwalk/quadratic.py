@@ -118,7 +118,7 @@ def solve_quadratic(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
     def push(rule, explain, new, before=None, substeps=None, walk=None, ok=None):
         nonlocal cur
         if ok is None:       # text steps have no equation to compare, so they pass ok=
-            ok = solution_set(new, x) == expected if not isinstance(new, str) else False
+            ok = same_set(solution_set(new, x), expected) if not isinstance(new, str) else False
         sol.steps.append(make_step(rule, explain, cur if before is None else before, new, ok,
                                    substeps=substeps, walk=walk))
         cur = new
@@ -170,7 +170,7 @@ def solve_quadratic(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
         roots = [sp.simplify((-b - sp.sqrt(D)) / (2*a)), sp.simplify((-b + sp.sqrt(D)) / (2*a))]
         roots = sorted(roots, key=lambda r: (float(sp.im(r)), float(sp.re(r))))
         new = [_eq(x, rt) for rt in roots]
-        ok = solution_set(new, x) == expected
+        ok = same_set(solution_set(new, x), expected)
         sol.steps.append(make_step("simplify_roots", "Simplify to get both solutions.", cur, new, ok,
                                    substeps=[sub(f"√({fmt(D)}) = {fmt(sp.sqrt(D))}; then take − and + to get the two roots.")],
                                    walk=walks.quad_roots_walk(a, b, D, roots)))

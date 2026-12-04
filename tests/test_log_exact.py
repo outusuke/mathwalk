@@ -52,7 +52,7 @@ def test_no_solution_is_still_no_solution():
 
 def test_when_the_exact_check_cannot_decide_the_answer_is_only_sampled(monkeypatch):
     real = V.is_zero
-    monkeypatch.setattr(V, "is_zero", lambda d: False if not d.free_symbols else real(d))     # undecided on plain numbers
+    monkeypatch.setattr(V, "is_zero", lambda d, **kw: False if not d.free_symbols else real(d, **kw))     # undecided on plain numbers
     s = solve("ln(x)=2")
     assert s.check == "sampled" and not s.verified
     check = [st for st in s.steps if st.rule == "check"][0]

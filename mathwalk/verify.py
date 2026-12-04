@@ -20,8 +20,11 @@ def solution_set(eq, x, dom=CX):
     return sp.solveset(sp.Eq(lhs, rhs, evaluate=False), x, dom)
 
 
-def is_zero(d) -> bool:
-    return sp.simplify(sp.expand_log(sp.sympify(d), force=True)) == 0
+def is_zero(d, positive_logs: bool = False) -> bool:
+    """True if d is identically 0. positive_logs lets log(a*b) split into log(a)+log(b), which only holds
+    where every argument is positive, so pass it only for steps that already sit inside the log domain."""
+    d = sp.sympify(d)
+    return sp.simplify(sp.expand_log(d, force=True) if positive_logs else d) == 0
 
 
 def _finite(s) -> bool:

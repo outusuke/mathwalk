@@ -6,7 +6,7 @@ import sympy as sp
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .walkthrough import tex_frame
-from .verify import solution_set
+from .verify import is_zero, same_set, solution_set
 
 
 def _eq(l, r):
@@ -64,7 +64,7 @@ def _check_walk(eq, x, v, ph, lv, rv):
             chain = [sp.latex(parse(s, evaluate=False), order="none"), sp.latex(val)]
         if len(chain) > 1:
             frames.append(tex_frame(" = ".join(chain), f"Work out the {name} side."))
-    ok = lv == rv
+    ok = is_zero(lv - rv)
     tick = r"\checkmark" if ok else r"\times"
     frames.append(tex_frame(rf"{sp.latex(lv)} = {sp.latex(rv)} \;{{{tick}}}",
                             "Both sides are equal, so the answer is correct." if ok else "The sides differ, so this is not a solution."))
@@ -82,7 +82,7 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
 
     def push(rule, explain, new, substeps=None, walk=None, balanced=True):
         nonlocal cur
-        ok = solution_set(new, x) == expected and balanced
+        ok = same_set(solution_set(new, x), expected) and balanced
         sol.steps.append(make_step(rule, explain, cur, new, ok, substeps=substeps, walk=walk))
         cur = new
 
@@ -141,7 +141,7 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
         sol.steps.append(make_step(
             "check", "Check the answer: substitute it back into the original equation.",
             f"{fmt(eq.lhs.subs(x, ph))} = {fmt(eq.rhs.subs(x, ph))}",
-            f"{fmt(lv)} = {fmt(rv)}  {'✓' if lv == rv else '✗'}", lv == rv,
+            f"{fmt(lv)} = {fmt(rv)}  {'✓' if is_zero(lv - rv) else '✗'}", is_zero(lv - rv),
             walk=_check_walk(eq, x, v, ph, lv, rv)))
 
     sol.verified = all(s.verified for s in sol.steps)

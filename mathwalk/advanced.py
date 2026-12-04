@@ -1,6 +1,7 @@
 """Step-by-step for rational, radical, exponential, absolute-value and higher-degree equations."""
 from __future__ import annotations
 import sympy as sp
+from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import solve_linear
@@ -27,7 +28,7 @@ def _inner(eq, x):
         s = solve_linear(eq, x, fmt(eq))
     elif d == 2:
         s = solve_quadratic(eq, x, fmt(eq))
-    roots = sorted(sp.solve(eq, x), key=lambda r: sp.re(sp.N(r)))
+    roots = sorted(sp.solve(eq, x), key=lambda r: (sp.re(sp.N(r)), sp.im(sp.N(r))))
     subs = [sub(f"{st.explain}", f"{st.before_latex} \\;\\Rightarrow\\; {st.after_latex}")
             for st in (s.steps if s else [])
             if st.rule != "check"]
@@ -62,7 +63,7 @@ def _check_step(sol, orig, x, roots):
         exact = sp.simplify(l - rr) == 0
         try:   # cross-check the mark numerically
             agree = agree and (abs(complex(sp.N(l - rr))) < 1e-9) == exact
-        except Exception:
+        except SOFT_ERRORS:
             agree = False
         parts.append(f"{x} = {fmt(r)}: {fmt(l)} = {fmt(rr)} {'✓' if exact else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.",
@@ -213,7 +214,7 @@ def solve_abs(eq, x, problem):
         roots += r
         sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
                                    V.roots_are(e, r, x), substeps=subs))
-    roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: sp.re(sp.N(r))))
+    roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: (sp.re(sp.N(r)), sp.im(sp.N(r)))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots)
 
@@ -250,6 +251,6 @@ def solve_polynomial(eq, x, problem):
         roots += r
         sol.steps.append(make_step("solve_case", why, e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
                                    V.roots_are(e, r, x), substeps=subs))
-    roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r))))
+    roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots, how="complex")

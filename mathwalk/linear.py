@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
@@ -60,7 +61,7 @@ def _check_walk(eq, x, v, ph, lv, rv):
     for name, s, val in (("left", ls, lv), ("right", rs, rv)):
         try:
             chain = [sp.latex(parse(s, evaluate=False), order="none")] + [st.after_latex for st in solve_arithmetic(s).steps]
-        except Exception:
+        except SOFT_ERRORS:
             chain = [sp.latex(parse(s, evaluate=False), order="none"), sp.latex(val)]
         if len(chain) > 1:
             frames.append(tex_frame(" = ".join(chain), f"Work out the {name} side."))

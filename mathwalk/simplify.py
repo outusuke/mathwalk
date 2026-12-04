@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from .models import fmt
 
@@ -18,7 +19,7 @@ def simpler_form(cur):
     for fn in (sp.simplify, sp.factor, sp.expand, sp.trigsimp, sp.cancel, sp.together):
         try:
             cand = fn(cur)
-        except Exception:
+        except SOFT_ERRORS:
             continue
         n = len(fmt(cand))
         if cand != cur and n < best_len:

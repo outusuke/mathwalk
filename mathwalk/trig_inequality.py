@@ -4,6 +4,7 @@ and proved with exact arithmetic (verify.trig_ineq_proof)."""
 from __future__ import annotations
 
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from . import verify as V
 from .inequality import _FLIP, _rel
@@ -61,7 +62,7 @@ def solve_trig_inequality(l, op, r, x, problem):
     l, r = sp.nsimplify(l, rational=True), sp.nsimplify(r, rational=True)
     try:
         parts = _split_trig(sp.Eq(l, r, evaluate=False), x)
-    except Exception:
+    except SOFT_ERRORS:
         return None
     if parts is None:
         return None

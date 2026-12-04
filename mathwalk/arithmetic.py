@@ -5,6 +5,7 @@ from math import gcd
 
 import math
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from .models import Solution, make_step, fmt, fmt_latex, sub, decimal_mode, _DEC
 from .parser import parse, has_decimals
@@ -24,7 +25,7 @@ def _evaluable(node, parent) -> bool:
     try:
         if node.doit() == node:      # e.g. sqrt(2): nothing left to evaluate
             return False
-    except Exception:
+    except SOFT_ERRORS:
         pass
     for a in node.args:
         ok = _is_num(a) or (node.is_Mul and a.is_Pow and a.exp == -1 and _is_num(a.base))
@@ -337,7 +338,7 @@ def _walk(node, value):
             return "Multiply the numbers", wt.decimal_mul(*dec[1])
         if dec and dec[0] == "div" and dec[1][0] != 0:
             return "Divide the numbers", wt.decimal_div(*dec[1])
-    except Exception:
+    except SOFT_ERRORS:
         pass
     return "", []
 

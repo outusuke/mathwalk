@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
@@ -190,7 +191,7 @@ def _advanced(eq, x, problem):
     for fn in tries:
         try:
             r = fn(eq, x, problem)
-        except Exception:
+        except SOFT_ERRORS:
             r = None
         if r is not None:
             return r
@@ -243,7 +244,7 @@ def _has_complex_roots(eq, x) -> bool:
     try:
         sqf = sp.Poly(sp.Poly(eq.lhs - eq.rhs, x).sqf_part(), x)
         return sqf.degree() >= 3 and sqf.degree() > sqf.count_roots()
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from .errors import SOFT_ERRORS
 from sympy.calculus.util import continuous_domain
 from sympy.integrals.manualintegrate import integral_steps, manualintegrate
 
@@ -117,7 +118,7 @@ class _Walker:
     def _d(self, F, f, v):
         try:
             ok = sp.simplify(sp.diff(F, v) - f) == 0
-        except Exception:
+        except SOFT_ERRORS:
             ok = False
         self.leaf_ok &= ok
         return ok
@@ -182,7 +183,7 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
         F = manualintegrate(expr, x)
         if F.has(sp.Integral):
             raise ValueError("incomplete")
-    except Exception:
+    except SOFT_ERRORS:
         F = sp.integrate(expr, x)
         sol.detailed = False
         back = sp.simplify(sp.diff(F, x) - expr) == 0 and not F.has(sp.Integral)

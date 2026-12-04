@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from .errors import SOFT_ERRORS
 from sympy.calculus.util import continuous_domain
 
 from .balance import balance
@@ -95,7 +96,7 @@ def _sign(val):
 def _domain(f, x):
     try:
         d = continuous_domain(f, x, R)
-    except Exception:
+    except SOFT_ERRORS:
         return None
     return d if isinstance(d, (sp.Interval, sp.Union)) else None
 
@@ -108,7 +109,7 @@ def _domain_edges(dom):
 def _value(f, x, t):
     try:
         return sp.simplify(f.subs(x, t))
-    except Exception:
+    except SOFT_ERRORS:
         return None
 
 
@@ -135,7 +136,7 @@ def _domain_ok(f, dom, edges, x) -> bool:
 def _same_sign_everywhere(f, s0, x) -> bool:
     try:
         return (s0 > 0 and V.same_set(sp.solveset(f > 0, x, R), R)) or (s0 < 0 and V.same_set(sp.solveset(f < 0, x, R), R))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
@@ -132,7 +133,7 @@ def solve_trig(eq, x, problem):
     ref_set = sp.solveset(_eq(eq.lhs, eq.rhs), x, sp.Interval.Ropen(0, 2 * sp.pi))
     try:
         ref = sorted({round(float(sp.N(v)), 6) for v in ref_set})
-    except Exception:
+    except SOFT_ERRORS:
         ref = None
     ok = ok and ref is not None and mine == ref
     in_range = [r_ for r_ in mine]
@@ -243,7 +244,7 @@ def _solve_trig_poly(eq, x, problem):
         ref = sorted({round(float(sp.N(v)), 6)
                       for r_ in roots if name == "tan" or abs(r_) <= 1
                       for v in sp.solveset(_eq(t, r_), x, sp.Interval.Ropen(0, 2 * sp.pi))})
-    except Exception:
+    except SOFT_ERRORS:
         ref = None
     ok = ok and ref is not None and mine == ref
     sol.answer = "   or   ".join(f"{x} = {fmt(v)}" for v in xs_all) + "   (n = any integer)"
@@ -367,7 +368,7 @@ def solve_log(eq, x, problem):
     cur = cleared
     try:
         cands, subs2 = _inner(cur, x)
-    except Exception:
+    except SOFT_ERRORS:
         cands, subs2 = [], []
     if not cands:
         cands = [r for r in sp.solve(cur, x)]
@@ -403,7 +404,7 @@ def solve_log(eq, x, problem):
         ref = sp.solveset(_eq(eq.lhs, eq.rhs), x, R)
         ref_n = sorted(float(sp.N(v)) for v in ref
                        if v.is_real and all(float(sp.N(a.subs(x, v))) > 0 for a in args))
-    except Exception:
+    except SOFT_ERRORS:
         ref_n = None
     mine = sorted(float(sp.N(r)) for r in good)
     same = ref_n is not None and len(ref_n) == len(mine) and all(abs(a - b) < 1e-8 for a, b in zip(ref_n, mine))

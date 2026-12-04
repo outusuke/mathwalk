@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 from .highlight import highlight
 from .walks import new, par
@@ -113,7 +114,7 @@ def blowup_walk(num, den, x, a, r, l, d, bl, why):
 def _num(v, nd=6) -> str:
     try:
         v = complex(sp.N(v))
-    except Exception:
+    except SOFT_ERRORS:
         return r"\text{undefined}"
     if v != v or abs(v) == float("inf") or abs(v.imag) > 1e-12:
         return r"\text{undefined}"
@@ -162,5 +163,5 @@ def _undef(f, x, a) -> bool:
     try:
         v = sp.simplify(f.subs(x, a))
         return v.has(sp.nan) or v.has(sp.zoo) or v.has(sp.oo) or v.has(-sp.oo)
-    except Exception:
+    except SOFT_ERRORS:
         return True

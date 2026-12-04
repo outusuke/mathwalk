@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, asdict
 from typing import Any
 
 import sympy as sp
+from .errors import SOFT_ERRORS
 from sympy.printing.latex import LatexPrinter
 from sympy.printing.str import StrPrinter
 
@@ -177,7 +178,7 @@ def _intervals_tex(s: str):
             return None
         try:
             out.append(f"{piece[0]}{_endpoint_tex(inner[:cut])}, {_endpoint_tex(inner[cut + 1:])}{piece[-1]}")
-        except Exception:
+        except SOFT_ERRORS:
             return None
     return r" \cup ".join(out)
 
@@ -219,7 +220,7 @@ def plain_to_latex(s: str) -> str:
                 out.append(f"{sp.latex(parse(parts[0]))} {_REL_TEX[parts[1]]} {sp.latex(parse(parts[2]))}{approx}")
                 names.append(parts[0].strip())
                 continue
-            except Exception:
+            except SOFT_ERRORS:
                 pass
         out = None
         break

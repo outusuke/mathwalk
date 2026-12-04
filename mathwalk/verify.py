@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import itertools
 import sympy as sp
+from .errors import SOFT_ERRORS
 
 CX = sp.S.Complexes
 R = sp.S.Reals
@@ -42,7 +43,7 @@ def same_set(a, b) -> bool:
         if isinstance(a, sp.ConditionSet) or isinstance(b, sp.ConditionSet):
             return False
         return sp.simplify(a ^ b) == sp.S.EmptySet
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -55,21 +56,21 @@ def is_subset(a, b) -> bool:
         if isinstance(a, sp.ConditionSet) or isinstance(b, sp.ConditionSet):
             return False
         return a.is_subset(b) == True  # noqa: E712 (None when SymPy can't tell)
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
 def same_solutions(eq, expected, x) -> bool:
     try:
         return same_set(solution_set(eq, x), expected)
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
 def equiv(before, after, x, dom=CX) -> bool:
     try:
         return same_set(solution_set(before, x, dom), solution_set(after, x, dom))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -77,21 +78,21 @@ def implies(before, after, x, dom=CX) -> bool:
     # squaring and clearing denominators can add fake solutions, so equiv is too strong there
     try:
         return is_subset(solution_set(before, x, dom), solution_set(after, x, dom))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
 def roots_are(eq, roots, x, dom=CX) -> bool:
     try:
         return same_set(solution_set(eq, x, dom), sp.FiniteSet(*roots))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
 def has_no_solution(eq, x, dom=R) -> bool:
     try:
         return solution_set(eq, x, dom) == sp.S.EmptySet
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -99,7 +100,7 @@ def satisfies(eq, x, value) -> bool:
     try:
         d = eq.lhs.subs(x, value) - eq.rhs.subs(x, value)
         return is_zero(d)
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -108,7 +109,7 @@ def periodic_members_ok(eq, x, fn, period, members) -> bool:
     try:     # m solves eq and fn is periodic, so n is never substituted: SymPy gives tan(-pi/3 + pi*n) = sqrt(3)/3
         u = sp.Symbol("u", real=True)
         return sp.simplify(fn(u + period) - fn(u)) == 0 and all(satisfies(eq, x, m) for m in members)
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -135,7 +136,7 @@ def system_complete(exprs, syms, sols):
                 if not any(exact_sign(sp.re(a[v] - b[v])) in (1, -1) or exact_sign(sp.im(a[v] - b[v])) in (1, -1) for v in syms):
                     return False, n
         return True, n
-    except Exception:
+    except SOFT_ERRORS:
         return False, None
 
 
@@ -144,7 +145,7 @@ def balanced(before, after, op, k) -> bool:
     f = {"+": lambda e: e + k, "-": lambda e: e - k, "*": lambda e: e * k, "/": lambda e: e / k}[op]
     try:
         return is_zero(after.lhs - f(before.lhs)) and is_zero(after.rhs - f(before.rhs))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -156,14 +157,14 @@ def _holds_numerically(eq, x, value, tol=1e-9) -> bool:
     try:
         d = eq.lhs.subs(x, value) - eq.rhs.subs(x, value)
         return is_zero(d) or abs(complex(sp.N(d))) < tol
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
 def same_expr(a, b) -> bool:
     try:
         return sp.simplify(a - b) == 0
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -194,7 +195,7 @@ def lin_equiv(before, after, syms) -> bool:
             return bad_a and bad_b
         ra, rb = _nonzero_rows(ra), _nonzero_rows(rb)
         return ra.shape == rb.shape and all(is_zero(p - q) for p, q in zip(ra, rb))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -203,7 +204,7 @@ def lin_implies(before, derived, syms) -> bool:
     try:
         ma = _aug(before, syms)
         return all(ma.rank() == ma.col_join(_aug([d], syms)).rank() for d in derived)
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -223,7 +224,7 @@ def ineq_scan(rel, l, r, x, answer_set) -> str:
                 return "refuted"
             seen += 1
         return "agree" if seen else "unknown"
-    except Exception:
+    except SOFT_ERRORS:
         return "unknown"
 
 
@@ -247,7 +248,7 @@ def eq_agrees(eq, x, answer_set) -> bool:
             if not _eq_agrees(e2, x, answer_set.subs(env)):
                 return False
         return True
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -269,7 +270,7 @@ def _eq_agrees(eq, x, answer_set) -> bool:
                 return False
             seen += 1
         return seen > 0
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -292,7 +293,7 @@ def limit_agrees(f, x, a, d, value) -> bool:
                 if abs(got - want) > 1e-3 * (1 + abs(want)):
                     return False
         return True
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -311,7 +312,7 @@ def exact_sign(e):
                 return 1
             if z.is_negative:
                 return -1
-    except Exception:
+    except SOFT_ERRORS:
         pass
     return None
 
@@ -368,7 +369,7 @@ def trig_arcs(fn, c):
             else:
                 return None
         return {"period": P, "start": s, "roots": roots, "poles": poles, "edges": edges, "arcs": arcs}
-    except Exception:
+    except SOFT_ERRORS:
         return None
 
 
@@ -385,7 +386,7 @@ def trig_eq_proof(fn, c, members) -> bool:
 
         return (all(any(same_class(r, m) for m in members) for r in a["roots"])
                 and all(any(same_class(r, m) for r in a["roots"]) for m in members))
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -430,7 +431,7 @@ def trig_ineq_proof(fn, c, op, claim) -> bool:
             if inside == strict:
                 return False
         return not any(member(q) for q in a["poles"])
-    except Exception:
+    except SOFT_ERRORS:
         return False
 
 
@@ -441,5 +442,5 @@ def trig_isolate_ok(l, op, r, t, op2, c) -> bool:
         k = sp.simplify((l - r) / (t - c))
         sign = exact_sign(k)
         return not k.free_symbols and sign in (1, -1) and op2 == (op if sign > 0 else _FLIP[op])
-    except Exception:
+    except SOFT_ERRORS:
         return False

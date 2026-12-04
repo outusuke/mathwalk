@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from .errors import SOFT_ERRORS
 from . import verify as V
 
 from .models import Solution, Step, fmt, fmt_latex, sub, Ratio
@@ -87,7 +88,7 @@ def _sub_at(f, x, a):
     try:
         v = f.subs(x, a)
         v = sp.simplify(v)
-    except Exception:
+    except SOFT_ERRORS:
         return None
     if v.has(sp.nan) or v.has(sp.zoo):
         return None
@@ -113,7 +114,7 @@ def solve_limit(f, x, a, d, problem) -> Solution:
         sol.verified = bool(same) and all(s.verified for s in steps)
         try:
             sol.alt_walks = [{"title": "Table of values", "frames": W.table_frames(f, x, a, d, val)}]
-        except Exception:
+        except SOFT_ERRORS:
             pass
         return sol
 
@@ -188,7 +189,7 @@ def solve_limit(f, x, a, d, problem) -> Solution:
     def lim_of(e):
         try:
             return sp.limit(e, x, a, d if d != "+-" else "+") if not at_inf else sp.limit(e, x, a)
-        except Exception:
+        except SOFT_ERRORS:
             return None
 
     if den.has(x):

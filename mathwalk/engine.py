@@ -113,7 +113,7 @@ def _solve(problem: str, var: str | None = None) -> Solution:
             deg = sp.Poly(sp.expand(eq.lhs - eq.rhs), x).degree()
         except sp.PolynomialError:
             deg = None
-        if deg in (0, 1, -sp.oo):   # 0 or -oo = x cancelled out (contradiction / identity)
+        if deg in (0, 1, -sp.oo) and eq.lhs.is_polynomial(x) and eq.rhs.is_polynomial(x):   # 0 or -oo = x cancelled out (contradiction / identity)
             return solve_linear(eq, x, problem)
         if deg == 2:
             return solve_quadratic(eq, x, problem)
@@ -132,7 +132,7 @@ def _solve(problem: str, var: str | None = None) -> Solution:
 def _advanced(eq, x, problem):
     f = eq.lhs - eq.rhs
     tries = []
-    if f.has(sp.log): tries.append(transcendental.solve_log)
+    if eq.has(sp.log): tries.append(transcendental.solve_log)
     if any(t.has(x) for t in f.atoms(sp.sin, sp.cos, sp.tan)): tries.append(transcendental.solve_trig)
     if f.has(sp.Abs): tries.append(advanced.solve_abs)
     if any(p.exp.has(x) and not p.base.has(x) for p in f.atoms(sp.Pow)) or any(t.has(x) for t in f.atoms(sp.exp)): tries.append(advanced.solve_exponential)

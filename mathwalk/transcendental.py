@@ -276,7 +276,8 @@ def _log_terms(eq, x):
             return None
         terms.append((c, l.args[0]))
     if not terms:
-        return None
+        # the logs cancelled each other, e.g. ln(x) + ln(2) = ln(2x)
+        return ([], const) if not f.has(x) and any(l.has(x) for l in eq.atoms(sp.log)) else None
     return terms, const
 
 
@@ -299,7 +300,7 @@ def solve_log(eq, x, problem):
         return None
     terms, const = shape
     sol = Solution(problem=problem, type="log_equation")
-    args = [a for _, a in terms]
+    args = [a for _, a in terms] or [l.args[0] for l in eq.atoms(sp.log) if l.has(x)]
     dom = _domain(args, x)
     dom_txt = set_ineq_text(dom, x)
     sol.steps.append(make_step(

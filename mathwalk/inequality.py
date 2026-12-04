@@ -134,7 +134,7 @@ def _domain_ok(f, dom, edges, x) -> bool:
 
 def _same_sign_everywhere(f, s0, x) -> bool:
     try:
-        return (s0 > 0 and sp.solveset(f > 0, x, R) == R) or (s0 < 0 and sp.solveset(f < 0, x, R) == R)
+        return (s0 > 0 and V.same_set(sp.solveset(f > 0, x, R), R)) or (s0 < 0 and V.same_set(sp.solveset(f < 0, x, R), R))
     except Exception:
         return False
 
@@ -166,7 +166,7 @@ def _solve_linear(l, op, r, x, truth, problem):
     mid = _rel(a * x, op, -b)
     if fmt(mid) != fmt(cur):
         s = make_step("collect_terms", "Move the x-terms to the left and the numbers to the right (do the opposite operation on both sides).",
-                      cur, mid, sp.solveset(mid, x, R) == truth)
+                      cur, mid, V.same_set(sp.solveset(mid, x, R), truth))
         sol.steps.append(s)
         cur = mid
     if a != 1:
@@ -180,7 +180,7 @@ def _solve_linear(l, op, r, x, truth, problem):
             subs = [sub(f"{fmt(a)} is negative, so '{op}' becomes '{new_op}'.",
                         rf"{_LATEX[op]} \;\to\; {_LATEX[new_op]}")]
         sol.steps.append(make_step("divide_both_sides", why, cur, end,
-                                   sp.solveset(end, x, R) == truth and bal, substeps=subs))
+                                   V.same_set(sp.solveset(end, x, R), truth) and bal, substeps=subs))
     return _finish(sol, truth, x)
 
 
@@ -202,7 +202,7 @@ def _solve_sign_table(l, op, r, x, truth, problem):
     cur = _rel(l, op, r)
     if r != 0:
         sol.steps.append(make_step("move_to_one_side", "Move everything to the left so the other side is 0.",
-                                   cur, _rel(f, op, 0), sp.solveset(_OPS[op](f, 0), x, R) == truth))
+                                   cur, _rel(f, op, 0), V.same_set(sp.solveset(_OPS[op](f, 0), x, R), truth)))
     if den.has(x):
         # keep it uncancelled so the denominator zero stays visible
         fnum, fden = sp.factor(num), sp.factor(den)

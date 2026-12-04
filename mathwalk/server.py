@@ -4,10 +4,13 @@
     python -m mathwalk.server --host 0.0.0.0 --port 8000   # inside a container
 """
 import argparse
+import collections
 import json
+import math
 import multiprocessing as mp
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
@@ -23,11 +26,52 @@ MAX_LEN = 300       # characters per problem
 MEM_LIMIT = 1 << 30 # 1 GiB per solve
 MAX_CONCURRENT = 4  # solves running at once; the rest get a 503
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
+RATE_PER_MINUTE = 60    # solves per client address
+MAX_PER_CLIENT = 2      # solves one client may have running at once
+# Children come from a fork server, not from this threaded process: forking while other threads hold locks can deadlock the child.
+_CTX = mp.get_context("forkserver" if "forkserver" in mp.get_all_start_methods() else "spawn")
+if _CTX.get_start_method() == "forkserver":
+    _CTX.set_forkserver_preload(["mathwalk"])
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
 _VAR_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,15}")
+
+
+class ClientLimits:
+    """Sliding one-minute window plus a cap on solves in flight, per client address."""
+
+    def __init__(self, per_minute=RATE_PER_MINUTE, max_inflight=MAX_PER_CLIENT, clock=time.monotonic):
+        self.per_minute, self.max_inflight, self._clock = per_minute, max_inflight, clock
+        self._lock = threading.Lock()
+        self._hits = {}
+        self._busy = {}
+
+    def enter(self, who):
+        """None if allowed (call leave() afterwards), else the seconds to wait."""
+        now = self._clock()
+        with self._lock:
+            if self.max_inflight and self._busy.get(who, 0) >= self.max_inflight:
+                return 1
+            if self.per_minute:
+                hits = self._hits.setdefault(who, collections.deque())
+                while hits and now - hits[0] >= 60:
+                    hits.popleft()
+                if len(hits) >= self.per_minute:
+                    return max(1, math.ceil(60 - (now - hits[0])))
+                hits.append(now)
+                if len(self._hits) > 10_000:
+                    self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] < 60}
+            self._busy[who] = self._busy.get(who, 0) + 1
+        return None
+
+    def leave(self, who):
+        with self._lock:
+            if self._busy.get(who, 0) <= 1:
+                self._busy.pop(who, None)
+            else:
+                self._busy[who] -= 1
 
 
 def _worker(conn, q, var):
@@ -56,9 +100,8 @@ def solve_isolated(q, var):
     if not _slots.acquire(blocking=False):
         return 503, {"error": "The server is busy. Try again in a moment."}
     try:
-        ctx = mp.get_context("fork")
-        parent, child = ctx.Pipe(False)
-        proc = ctx.Process(target=_worker, args=(child, q, var), daemon=True)
+        parent, child = _CTX.Pipe(False)
+        proc = _CTX.Process(target=_worker, args=(child, q, var), daemon=True)
         proc.start()
         child.close()
         try:
@@ -90,6 +133,7 @@ def vendor_file(url_path: str):
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 15    # drop clients that stall mid-request
+    limits = None   # a ClientLimits; main() turns it on
 
     def _send(self, code, body: bytes, ctype: str, headers: dict | None = None):
         try:
@@ -113,7 +157,16 @@ class Handler(BaseHTTPRequestHandler):
             var = parse_qs(url.query).get("var", [None])[0] or None
             if var is not None and not _VAR_NAME.fullmatch(var):
                 return self._send(400, json.dumps({"error": "That is not a valid variable name."}).encode(), "application/json")
-            code, data = solve_isolated(q, var)
+            who = self.client_address[0]
+            wait = self.limits.enter(who) if self.limits else None
+            if wait is not None:
+                return self._send(429, json.dumps({"error": f"Too many requests. Try again in {wait} s."}).encode(),
+                                  "application/json", {"Retry-After": str(wait)})
+            try:
+                code, data = solve_isolated(q, var)
+            finally:
+                if self.limits:
+                    self.limits.leave(who)
             return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json",
                               {"Retry-After": "2"} if code == 503 else None)
         if url.path.startswith("/vendor/"):
@@ -134,7 +187,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--rate", type=int, default=RATE_PER_MINUTE, help="solves per minute per client address, 0 = no limit")
     a = ap.parse_args()
+    Handler.limits = ClientLimits(per_minute=a.rate)
+    if _CTX.get_start_method() == "forkserver":
+        from multiprocessing import forkserver
+        forkserver.ensure_running()     # import the solver now, not on the first request
     print(f"Open http://localhost:{a.port}", flush=True)
     ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()
 

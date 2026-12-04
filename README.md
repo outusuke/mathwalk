@@ -75,7 +75,7 @@ podman run -d --init --restart=always --replace --name mathwalk -p 127.0.0.1:800
 
 Then open http://127.0.0.1:8000.
 
-Each solve runs in its own child process with a 10 s timeout and a 1 GiB memory cap, so a bad input can't take the server down. KaTeX is bundled and served from `/vendor/*`, with a path-traversal check. Nothing loads from a CDN.
+Each solve runs in its own child process with a 10 s timeout and a 1 GiB memory cap, so a bad input can't take the server down. The children come from a fork server, not from the threaded web process. At most 4 solves run at once (the rest get a 503), and each client address gets 60 solves a minute and 2 at a time (then a 429); change the rate with `--rate N`, or `--rate 0` to switch it off. Behind a reverse proxy every request arrives from the proxy's address, so raise or disable the rate and limit per client at the proxy. KaTeX is bundled and served from `/vendor/*`, with a path-traversal check. Nothing loads from a CDN.
 
 ## Develop and test
 

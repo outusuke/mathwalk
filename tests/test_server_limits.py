@@ -71,3 +71,65 @@ def test_variable_name_is_validated(url, bad):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(url + "/api/solve?q=2x%2By%3D10&var=" + bad)
     assert e.value.code == 400
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_client_limit_is_a_sliding_minute():
+    clock = FakeClock()
+    lim = server.ClientLimits(per_minute=3, max_inflight=0, clock=clock)
+    for _ in range(3):
+        assert lim.enter("a") is None
+        clock.now += 10
+    assert lim.enter("a") == 30          # the oldest hit is 30 s old, so 30 s of the minute remain
+    assert lim.enter("b") is None        # other clients are unaffected
+    clock.now += 31
+    assert lim.enter("a") is None
+
+
+def test_client_inflight_cap_is_released_by_leave():
+    lim = server.ClientLimits(per_minute=0, max_inflight=2)
+    assert lim.enter("a") is None and lim.enter("a") is None
+    assert lim.enter("a") == 1
+    lim.leave("a")
+    assert lim.enter("a") is None
+    assert lim.enter("b") is None
+
+
+def test_rate_limited_client_gets_429_with_retry_after(url, monkeypatch):
+    monkeypatch.setattr(server.Handler, "limits", server.ClientLimits(per_minute=2, max_inflight=0))
+    for _ in range(2):
+        assert urllib.request.urlopen(url + "/api/solve?q=1%2B1").status == 200
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(url + "/api/solve?q=1%2B1")
+    assert e.value.code == 429 and int(e.value.headers["Retry-After"]) >= 1
+    assert "Too many" in json.loads(e.value.read())["error"]
+
+
+def test_inflight_slot_is_released_after_an_error(url, monkeypatch):
+    monkeypatch.setattr(server.Handler, "limits", server.ClientLimits(per_minute=0, max_inflight=1))
+    for q in ["2x%2By%3D10", "1%2B1", "x%2B%3D", "1%2B1"]:
+        try:
+            urllib.request.urlopen(url + "/api/solve?q=" + q)
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
+
+
+def test_solving_does_not_fork_a_threaded_process():
+    import warnings
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait, daemon=True)
+    t.start()
+    try:
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            assert server.solve_isolated("1+1", None)[0] == 200
+        assert not [w for w in seen if "multi-threaded" in str(w.message)]
+    finally:
+        stop.set()

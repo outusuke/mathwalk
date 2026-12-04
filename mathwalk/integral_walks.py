@@ -43,7 +43,6 @@ def usub_walk(uf, du, u_var, new_integrand, x, explain, bl, al) -> list:
 
 
 def power_walk(x, n, F, bl, al) -> list:
-    pn = par(n) if n < 0 or not n.is_Integer else L(n)
     return [tex_frame(bl, f"This is a power of {x}, so use the power rule."),
             tex_frame(rf"\int {L(x)}^{{n}}\,d{L(x)} = \frac{{{L(x)}^{{n+1}}}}{{n+1}}", "The power rule (valid for n ≠ −1)."),
             tex_frame(rf"\int {L(x)}^{{{new(L(n))}}}\,d{L(x)} = \frac{{{L(x)}^{{{new(L(n))}+1}}}}{{{new(L(n))}+1}}",

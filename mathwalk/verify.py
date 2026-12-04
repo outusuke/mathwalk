@@ -282,10 +282,8 @@ def limit_agrees(f, x, a, d, value) -> bool:
         if a in (sp.oo, -sp.oo):
             sides = [1 if a == sp.oo else -1]
         for s in sides:
-            got = None
-            for k in (6, 9):
-                t = s * sp.Integer(10) ** k if a in (sp.oo, -sp.oo) else a + s * sp.Rational(1, 10 ** k)
-                got = complex(sp.N(f.subs(x, t), 30))
+            t = s * sp.Integer(10) ** 9 if a in (sp.oo, -sp.oo) else a + s * sp.Rational(1, 10 ** 9)
+            got = complex(sp.N(f.subs(x, t), 30))
             if value in (sp.oo, -sp.oo):
                 if not (abs(got) > 1e4 and (got.real > 0) == (value == sp.oo)):
                     return False

@@ -198,12 +198,10 @@ def _simplify_expression(expr, problem) -> Solution:
         return rat
     sol = Solution(problem=problem, type="simplify_expression")
     cur = expr
-    for rule, why, fn in (("expand", "Expand brackets and multiply out.", sp.expand),
-                          ("factor", "Factor the expression.", sp.factor)):
-        nxt = fn(cur)
-        if nxt != cur and rule == "expand":
-            sol.steps.append(make_step(rule, why, cur, nxt, same_expr(cur, nxt)))
-            cur = nxt
+    nxt = sp.expand(cur)
+    if nxt != cur:
+        sol.steps.append(make_step("expand", "Expand brackets and multiply out.", cur, nxt, same_expr(cur, nxt)))
+        cur = nxt
     final = simpler_form(cur)
     if final is not None:
         sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr(cur, final)))

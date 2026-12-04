@@ -235,7 +235,7 @@ def _solve_sign_table(l, op, r, x, truth, problem):
                                    fmt(f.subs(x, 0)), "positive" if s0 > 0 else "negative", _same_sign_everywhere(f, s0, x),
                                    walk=ineq_const_walk(fmt_latex(_rel(f, op, 0)), op, x, f.subs(x, 0), s0, keep),
                                    title="Sign check"))
-        return _finish(sol, R if keep else sp.S.EmptySet, x) if sol.steps[-1] else None
+        return _finish(sol, R if keep else sp.S.EmptySet, x)
     cuts = sorted(set(pts) | edges, key=lambda v: float(sp.N(v)))
     bounds = [-sp.oo] + cuts + [sp.oo]
     want = {"<": -1, "<=": -1, ">": 1, ">=": 1}[op]

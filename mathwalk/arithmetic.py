@@ -123,15 +123,11 @@ def _multiplication(a: int, b: int):
         return [sub(_sign_text(sign * a, b, "product") + f" {a} × {b} = {a * b}, so the answer is {sign * a * b}.")] if sign < 0 else []
     big, small = max(a, b), min(a, b)
     parts = _digits_split(small)
-    if len(parts) == 1:               # e.g. 47 x 3  -> split the bigger number
-        big, small = small, big       # multiply the single "digit part" by pieces of the other
-        parts = _digits_split(small)
-        big, small = small, big
-        pieces = _digits_split(max(a, b))
-        mult = min(a, b)
-        rows = [f"{pc}×{mult}" for pc in pieces]
-        vals = [pc * mult for pc in pieces]
-        head = f"Split {max(a, b)} by place value: {max(a, b)} = " + " + ".join(map(str, pieces))
+    if len(parts) == 1:               # e.g. 47 x 3: the one-digit factor stays whole, split the other
+        pieces = _digits_split(big)
+        rows = [f"{pc}×{small}" for pc in pieces]
+        vals = [pc * small for pc in pieces]
+        head = f"Split {big} by place value: {big} = " + " + ".join(map(str, pieces))
     else:
         rows = [f"{big}×{pt}" for pt in parts]
         vals = [big * pt for pt in parts]

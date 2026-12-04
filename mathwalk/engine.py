@@ -228,13 +228,13 @@ def _generic_equation(eq, x, problem) -> Solution:
     sol = Solution(problem=problem, type="equation_generic", detailed=False)
     sol.steps.append(make_step("solve_with_cas",
                                "No detailed steps available for this equation type yet; solved by computer algebra.",
-                               eq, sp.sstr(result), check=V.sampled(V.eq_agrees(eq, x, result))))
+                               eq, fmt(result), check=V.sampled(V.eq_agrees(eq, x, result))))
     if result == sp.S.EmptySet:
         sol.answer = sol.answer_latex = "No solution"
     elif result == sp.S.Reals:
         sol.answer = sol.answer_latex = "All numbers"
     else:
-        sol.answer, sol.answer_latex = sp.sstr(result), sp.latex(result)
+        sol.answer, sol.answer_latex = fmt(result), sp.latex(result)
     if _has_complex_roots(eq, x):
         sol.alt_forms.append("Real solutions only. This polynomial also has complex (non-real) roots.")
     return sol

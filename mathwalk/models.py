@@ -330,6 +330,7 @@ class Solution:
             mark = marks[s.check]
             lines += [f"Step {i}: {s.explain}{mark}", f"    {s.before}", f"  → {s.after}", ""]
         lines.append(f"Answer: {self.answer}")
+        lines += self.alt_forms
         if self.check == "sampled":
             lines.append("Not proven. The answer agrees at test points only.")
         elif self.check == "none":

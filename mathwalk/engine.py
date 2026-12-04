@@ -8,8 +8,8 @@ from .errors import SOFT_ERRORS
 from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
 from .linear import solve_linear
-from .models import Solution, make_step, fmt, fmt_latex
-from .parser import ParseError, parse, parse_equation
+from .models import Solution, make_step, fmt, fmt_latex, decimal_mode
+from .parser import ParseError, has_decimals, parse, parse_equation
 from .simplify import simpler_form
 from .quadratic import solve_quadratic
 from . import advanced
@@ -67,7 +67,8 @@ def _pick_var(expr, var: str | None) -> sp.Symbol:
 
 def solve(problem: str, var: str | None = None) -> Solution:
     """Solve `problem` (plain text) and return a verified step-by-step Solution."""
-    sol = _solve(problem, var).finalize()
+    with decimal_mode(has_decimals(problem)):
+        sol = _solve(problem, var).finalize()
     if _reads_log_as_ln(problem):
         sol.alt_forms.append(LOG_NOTE)
     return sol

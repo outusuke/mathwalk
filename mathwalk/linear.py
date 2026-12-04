@@ -1,6 +1,8 @@
 """Linear equations: a1*x + b1 = a2*x + b2."""
 from __future__ import annotations
 
+import math
+
 import sympy as sp
 from .errors import SOFT_ERRORS
 
@@ -93,7 +95,7 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
 
     pl, pr = sp.Poly(l, x), sp.Poly(r, x)
     dens = [c.q for c in (*pl.all_coeffs(), *pr.all_coeffs()) if c.is_Rational]
-    lcd = sp.ilcm(1, *dens)
+    lcd = sp.Integer(math.lcm(*map(int, dens)))
     if lcd > 1:
         new_l, new_r = sp.expand(l * lcd), sp.expand(r * lcd)
         said, bal = balance(cur, _eq(new_l, new_r), "*", lcd)

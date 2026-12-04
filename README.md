@@ -93,6 +93,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Trig equations: one function (sin, cos or tan) of a linear argument, alone or as a polynomial in it. Also `a sin θ + b cos θ = c` with number `a`, `b`, `c` and the same linear `θ`, such as `sin x = cos x`. It is written as one sine, `R sin(θ + φ) = c`, and the identity is checked exactly. Other mixed forms fall back to SymPy.
 - Limits of 0·∞, ∞−∞ and 1^∞ fall back to SymPy.
 - Grid pages cover whole-number and decimal arithmetic. Other types use the tex pager.
+- Decimals in any problem are read as exact fractions (`0.1` is 1/10), so `0.1x + 0.2y = 0.3, x + y = 1.5` gives exactly `x = 0, y = 1.5`. Answers that terminate print as decimals; the rest stay fractions (`22/7`).
 - A "simplify" step only appears when the result is strictly shorter.
 - Input: `²`, `³`, `√`, `π`, `·`, `×` and `÷` are read. `±` is refused, so write the two cases. `E` is Euler's number, not a letter. Input is real only, so `e^(i*pi)` is refused. In answers and step maths the unknown keeps its own name, but the wording of `explain` still says "x" in places.
 - Type just the maths. Words like `solve`, `plus` or `squared` are refused, not read as letters multiplied together. Up to three letters in a row are a product (`xy` is x·y; longer needs `*`), and Greek names such as `theta` are single variables.

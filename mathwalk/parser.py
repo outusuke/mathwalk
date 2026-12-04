@@ -5,6 +5,7 @@ import re
 import unicodedata
 
 import sympy as sp
+from .models import _DEC
 from sympy.parsing.sympy_parser import (
     parse_expr, standard_transformations,
     implicit_multiplication_application, convert_xor, rationalize,
@@ -71,6 +72,7 @@ def _reject_words(src: str) -> None:
 def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
     src = normalize(text)
     _reject_words(src)
+    exact = exact or _DEC.get()     # inside decimal_mode, 0.1 is the exact 1/10
     if _FORBIDDEN.search(src):
         raise ParseError(f"Could not parse {text!r}: that input uses characters or names that are not allowed")
     try:

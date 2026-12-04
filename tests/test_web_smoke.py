@@ -1,4 +1,6 @@
 """Browser smoke test: real headless Chromium against the real server (skipped if Playwright / Chromium is missing)."""
+import json
+import re
 import socket
 import subprocess
 import sys
@@ -169,3 +171,46 @@ def test_sampled_answer_is_labelled_not_proven(page):
     assert page.text_content(".step .badge") == "sampled, not proven"
     assert "Not proven. The answer agrees at test points only." in page.text_content(".answer")
     assert page.errors == []
+
+
+def test_viewer_is_a_modal_dialog_and_returns_focus(page):
+    solve(page, "288/11")
+    page.wait_for_selector(".step .how")
+    page.focus(".step .how")
+    page.keyboard.press("Enter")
+    assert page.get_attribute("#viewer", "role") == "dialog"
+    assert page.evaluate("document.activeElement.id") == "vclose"
+    assert page.evaluate("document.querySelector('main').inert")
+    page.keyboard.press("Escape")
+    assert page.evaluate("document.activeElement.className") == "how"
+    assert not page.evaluate("document.querySelector('main').inert")
+
+
+def test_unexpected_server_response_is_reported_as_such(page):
+    page.route(re.compile(r"/api/solve\?q="), lambda r: r.fulfill(status=502, body="bad gateway", content_type="text/plain"))
+    page.goto(page.base)
+    page.fill("#q", "1+1")
+    page.click("#go")
+    page.wait_for_function("document.querySelector('#out').textContent.includes('502')")
+    assert "unexpected response" in page.inner_text("#out")
+
+
+def test_a_slow_earlier_answer_does_not_replace_a_newer_one(page):
+    held = []
+    page.route(re.compile(r"/api/solve\?q=1%2B1$"), lambda r: held.append(r))
+    page.goto(page.base)
+    page.fill("#q", "1+1")
+    page.click("#go")
+    page.wait_for_timeout(300)
+    page.fill("#q", "2+3")
+    page.click("#go")
+    page.wait_for_selector(".step")
+    assert held
+    for r in held:
+        try:
+            r.fulfill(content_type="application/json", body=json.dumps(
+                {"detailed": False, "steps": [], "answer": "OLD", "answer_latex": "OLD", "check": "exact"}))
+        except Exception:
+            pass
+    page.wait_for_timeout(500)
+    assert "5" in page.inner_text(".answer") and "OLD" not in page.inner_text("#out")

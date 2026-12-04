@@ -41,7 +41,6 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
 .opt{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.85rem;margin:0 0 6px}
 
 /* ---- "Show how" pager (Photomath-style) ---- */
-.how{margin-top:10px;background:var(--card);color:var(--accent);border:1px solid var(--accent);padding:8px 14px;font-size:.9rem}
 #viewer{--accent:#c01040;position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;max-width:720px;margin:0 auto}
 #viewer header{display:flex;align-items:center;gap:10px;padding:12px 8px;background:var(--card);border-bottom:1px solid var(--line)}
 #viewer header button{background:none;color:var(--text);padding:6px 12px;font-size:1.3rem}
@@ -120,8 +119,8 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
   <div id="out"></div>
 </main>
-<div id="viewer" hidden>
-  <header><button id="vclose" aria-label="Close">←</button><span id="vtitle"></span></header>
+<div id="viewer" role="dialog" aria-modal="true" aria-labelledby="vtitle" hidden>
+  <header><button id="vclose" aria-label="Close">✕</button><span id="vtitle"></span></header>
   <div id="vbar"></div>
   <div id="vstage"></div>
   <div id="vcap"></div>
@@ -144,8 +143,10 @@ function card(cls){ const d = document.createElement("div"); d.className = "card
 
 // ---------- pager ----------
 let V = {frames:[], i:0};
-function openViewer(title, frames, start){ V = {frames, i:start||0}; $("vtitle").textContent = title; $("viewer").hidden = false; document.body.style.overflow = "hidden"; drawFrame(); }
-function closeViewer(){ $("viewer").hidden = true; document.body.style.overflow = ""; }
+let opener = null;
+function setInert(on){ document.querySelectorAll("body > :not(#viewer):not(script)").forEach(n => n.inert = on); }
+function openViewer(title, frames, start){ V = {frames, i:start||0}; $("vtitle").textContent = title; opener = document.activeElement; $("viewer").hidden = false; setInert(true); document.body.style.overflow = "hidden"; drawFrame(); $("vclose").focus(); }
+function closeViewer(){ $("viewer").hidden = true; setInert(false); document.body.style.overflow = ""; if(opener && opener.focus) opener.focus(); }
 // dotted line from the highlighted result in the callout, out to the right, up and back left into the answer digit
 function linkResult(g, from, to){
   if(!from || !to) return;
@@ -330,12 +331,17 @@ $("viewer").addEventListener("touchend", e => { const d = e.changedTouches[0].cl
 
 const LEVELS = {exact: ["ok", "verified"], sampled: ["warn", "sampled, not proven"], none: ["bad", "not checked"]};
 
+let inflight = null;
 async function solve(){
   const q = $("q").value.trim(); if(!q) return;
   const out = $("out"); out.textContent = "Solving…";
+  if(inflight) inflight.abort();
+  const ctl = inflight = new AbortController();
   try{
-    const r = await fetch("/api/solve?q=" + encodeURIComponent(q));
-    const d = await r.json(); out.textContent = "";
+    const r = await fetch("/api/solve?q=" + encodeURIComponent(q), {signal: ctl.signal});
+    let d;
+    try{ d = await r.json(); }catch(_){ out.textContent = "The server sent an unexpected response (" + r.status + "). Try again."; return; }
+    out.textContent = "";
     if(d.error){ const c = card(); c.innerHTML = '<span class="err"></span>'; c.firstChild.textContent = d.error; out.appendChild(c); return; }
     if(!d.detailed){ const c = card(); c.innerHTML = '<span class="note">No detailed steps for this type yet — answer only.</span>'; out.appendChild(c); }
     d.steps.forEach((s,i) => {
@@ -366,7 +372,7 @@ async function solve(){
       w.textContent = d.check === "sampled" ? "Not proven. The answer agrees at test points only."
                                             : "Warning: at least one step was not checked."; a.appendChild(w); } out.appendChild(a);
     const paintAll = () => { cards.forEach(paintPreview); paintPreview(a); }; paintAll();
-    if(cards.length > 1 || cards.length === 1){
+    if(cards.length){
       let shown = 1;
       const nb = document.createElement("button"), ab = document.createElement("button");
       nb.className = "next"; ab.className = "next alt2"; ab.textContent = "Show all";
@@ -376,9 +382,8 @@ async function solve(){
       ab.onclick = () => reveal(cards.length);
       const bar = document.createElement("div"); bar.className = "bar"; bar.append(nb, ab);
       out.insertBefore(bar, a); upd();
-      cards[cards.length-1].scrollIntoView && 0;
     }
-  }catch(e){ out.textContent = "Could not reach the server."; }
+  }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
 }
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
 $("go").onclick = solve; $("q").addEventListener("keydown", e => e.key === "Enter" && solve());

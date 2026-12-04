@@ -94,7 +94,8 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Limits of 0·∞, ∞−∞ and 1^∞ fall back to SymPy.
 - Grid pages cover whole-number and decimal arithmetic. Other types use the tex pager.
 - A "simplify" step only appears when the result is strictly shorter.
-- Input: `²`, `³`, `√`, `π`, `·`, `×` and `÷` are read. `±` is refused, so write the two cases. `E` is Euler's number, not a letter. Only real numbers are used, so `e^(i*pi)` is refused. In answers and step maths the unknown keeps its own name, but the wording of `explain` still says "x" in places.
+- Input: `²`, `³`, `√`, `π`, `·`, `×` and `÷` are read. `±` is refused, so write the two cases. `E` is Euler's number, not a letter. Input is real only, so `e^(i*pi)` is refused. In answers and step maths the unknown keeps its own name, but the wording of `explain` still says "x" in places.
+- Polynomial equations list every complex root, written with `I` (`x^2 + 1 = 0` gives `x = I` or `x = -I`). Every other equation type and all inequalities are real only. A polynomial whose roots have no short closed form falls back to SymPy's real roots and says that complex roots exist.
 - Variables other than the one being solved for must be numbers, except in an equation linear in `x` whose `x` coefficient is a nonzero number, such as `x + y = 3` with `var="x"`. That gives `x = 3 - y`, proved for every value of `y`. Other equations with extra letters fall back to SymPy, where the answer is sampled and may not hold for every value of the letters.
 - All checks use SymPy, so they are only as good as SymPy. A check that can't decide counts as a failure.
 - Steps are checked exactly where possible: equations by solution set, linear systems by row reduction, integral steps by identities on the integrand, and limits against SymPy's limit. Integral answers are also differentiated back.

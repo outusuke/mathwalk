@@ -34,6 +34,18 @@ def _inner(eq, x):
     return roots, subs
 
 
+def _closed_form_roots(eq, x, max_ops=30):
+    """All complex roots of an irreducible polynomial equation as short exact expressions, or None."""
+    try:
+        poly = sp.Poly(eq.lhs - eq.rhs, x)
+        found = sp.roots(poly)
+    except sp.PolynomialError:
+        return None
+    if sum(found.values()) != poly.degree() or any(sp.count_ops(r) > max_ops for r in found):
+        return None
+    return sorted(found, key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
+
+
 def _finish(sol, orig, x, roots, how="real"):
     sol.answer = "   or   ".join(f"{x} = {fmt(r)}" for r in roots) or "No solution"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(r)}" for r in roots) or "No solution"
@@ -215,21 +227,28 @@ def solve_polynomial(eq, x, problem):
         cur = _eq(poly, 0)
         sol.steps.append(make_step("move_terms", "Move everything to one side so the other side is 0.", eq, cur, V.equiv(eq, cur, x)))
     fac = sp.factor(poly)
-    if not fac.is_Mul and not fac.is_Pow:
-        return None
-    new = _eq(fac, 0)
-    sol.steps.append(make_step("factor", "Factor the polynomial.", cur, new, V.equiv(cur, new, x)))
-    facs = [b for b, _ in sp.factor_list(poly)[1]]
-    cases = [_eq(b, 0) for b in facs]
-    sol.steps.append(make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.", new, cases,
-                               V.equiv(new, cases, x)))
+    if fac.is_Mul or fac.is_Pow:
+        new = _eq(fac, 0)
+        sol.steps.append(make_step("factor", "Factor the polynomial.", cur, new, V.equiv(cur, new, x)))
+        facs = [b for b, _ in sp.factor_list(poly)[1]]
+        cases = [_eq(b, 0) for b in facs]
+        sol.steps.append(make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.", new, cases,
+                                   V.equiv(new, cases, x)))
+    else:
+        cases = [_eq(fac, 0)]
     roots = []
     for e in cases:
-        if _deg(e, x) not in (0, 1, 2):
-            return None
-        r, subs = _inner(e, x)
+        if _deg(e, x) in (0, 1, 2):
+            r, subs = _inner(e, x)
+            why = "Solve this factor."
+        else:
+            r = _closed_form_roots(e, x)
+            if r is None:
+                return None
+            subs = []
+            why = "This factor does not split further. Its roots have an exact closed form."
         roots += r
-        sol.steps.append(make_step("solve_case", "Solve this factor.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
+        sol.steps.append(make_step("solve_case", why, e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
                                    V.roots_are(e, r, x), substeps=subs))
     roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r))))
     _check_step(sol, eq, x, roots)

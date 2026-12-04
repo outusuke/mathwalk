@@ -210,7 +210,17 @@ def _generic_equation(eq, x, problem) -> Solution:
         sol.answer = sol.answer_latex = "All numbers"
     else:
         sol.answer, sol.answer_latex = sp.sstr(result), sp.latex(result)
+    if _has_complex_roots(eq, x):
+        sol.alt_forms.append("Real solutions only. This polynomial also has complex (non-real) roots.")
     return sol
+
+
+def _has_complex_roots(eq, x) -> bool:
+    try:
+        sqf = sp.Poly(sp.Poly(eq.lhs - eq.rhs, x).sqf_part(), x)
+        return sqf.degree() >= 3 and sqf.degree() > sqf.count_roots()
+    except Exception:
+        return False
 
 
 def _simplify_expression(expr, problem) -> Solution:

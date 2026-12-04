@@ -284,7 +284,7 @@ def limit_agrees(f, x, a, d, value) -> bool:
             sides = [1 if a == sp.oo else -1]
         for s in sides:
             t = s * sp.Integer(10) ** 9 if a in (sp.oo, -sp.oo) else a + s * sp.Rational(1, 10 ** 9)
-            got = complex(sp.N(f.subs(x, t), 30))
+            got = complex(sp.N(f.subs(x, sp.N(t, 50)), 30))     # Float: an exact 10**9 makes (1+1/x)**x a 9-billion-digit rational
             if value in (sp.oo, -sp.oo):
                 if not (abs(got) > 1e4 and (got.real > 0) == (value == sp.oo)):
                     return False

@@ -89,7 +89,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 
 ## Known limits
 
-- Log equations: natural log only (`log`, `ln`).
+- Log equations: `log` and `ln` both mean the natural log, and the answer says so whenever `log(` is used. `log10(x)`, `log2(x)` and `log(x, b)` use that base, but only get a SymPy answer with no steps.
 - Trig equations: one function (sin, cos or tan) of a linear argument, alone or as a polynomial in it. Also `a sin θ + b cos θ = c` with number `a`, `b`, `c` and the same linear `θ`, such as `sin x = cos x`. It is written as one sine, `R sin(θ + φ) = c`, and the identity is checked exactly. Other mixed forms fall back to SymPy.
 - Limits of 0·∞, ∞−∞ and 1^∞ fall back to SymPy.
 - Grid pages cover whole-number and decimal arithmetic. Other types use the tex pager.

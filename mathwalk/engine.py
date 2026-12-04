@@ -66,7 +66,29 @@ def _pick_var(expr, var: str | None) -> sp.Symbol:
 
 def solve(problem: str, var: str | None = None) -> Solution:
     """Solve `problem` (plain text) and return a verified step-by-step Solution."""
-    return _solve(problem, var).finalize()
+    sol = _solve(problem, var).finalize()
+    if _reads_log_as_ln(problem):
+        sol.alt_forms.append(LOG_NOTE)
+    return sol
+
+
+LOG_NOTE = "Note: log(x) means the natural logarithm (base e), the same as ln(x). For base 10 write log10(x) or log(x, 10)."
+
+
+def _reads_log_as_ln(text: str) -> bool:
+    """True if some log( has a single argument, i.e. no comma at its own bracket level."""
+    for m in re.finditer(r"(?<![A-Za-z0-9_])log\s*\(", text):
+        depth = 1
+        for ch in text[m.end():]:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return True
+            elif ch == "," and depth == 1:
+                break
+    return False
 
 
 def _solve(problem: str, var: str | None = None) -> Solution:

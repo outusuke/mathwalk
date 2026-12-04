@@ -19,7 +19,8 @@ _NAMES = (
     "sign floor ceiling Min Max Heaviside"
 ).split()
 # parse_expr evals its input, so it only gets these names and no builtins
-_NAMESPACE = {"__builtins__": {}, **{n: getattr(sp, n) for n in _NAMES}, "abs": sp.Abs, "max": sp.Max, "min": sp.Min}
+_NAMESPACE = {"__builtins__": {}, **{n: getattr(sp, n) for n in _NAMES}, "abs": sp.Abs, "max": sp.Max, "min": sp.Min,
+              "log10": lambda a: sp.log(a, 10), "log2": lambda a: sp.log(a, 2)}
 _FORBIDDEN = re.compile(r"__|[\"'`\[\]{}:;@\\]|\.\s*[A-Za-z_]|\blambda\b")
 
 _REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2", "³": "^3", "π": " pi "}

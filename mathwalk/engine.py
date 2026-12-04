@@ -5,7 +5,7 @@ import re
 import sympy as sp
 
 from .arithmetic import solve_arithmetic
-from .derivative import solve_derivative
+from .derivative import MAX_ORDER, solve_derivative
 from .linear import solve_linear
 from .models import Solution, make_step, fmt, fmt_latex
 from .parser import ParseError, parse, parse_equation
@@ -27,7 +27,27 @@ class UnsupportedProblem(ValueError):
     pass
 
 
-_DERIV_RE = re.compile(r"^\s*(?:d\s*/\s*d\s*([a-zA-Z])\s*:?|derivative\s+of|diff\s*(?=\())", re.I)
+_DERIV_RE = re.compile(
+    r"^\s*(?:d(?:\^(?P<n1>\d+)|(?P<n2>\d+))?\s*/\s*d\s*(?P<var>[a-zA-Z])(?:\^(?P<m1>\d+)|(?P<m2>\d+))?\s*:?"
+    r"|(?:(?P<word>second|third|fourth|fifth|\d+(?:st|nd|rd|th))\s+)?derivative\s+of|diff\s*(?=\())", re.I)
+_ORDER_WORDS = {"second": 2, "third": 3, "fourth": 4, "fifth": 5}
+
+
+def _derivative_order(m) -> int:
+    top = m.group("n1") or m.group("n2")
+    bottom = m.group("m1") or m.group("m2")
+    if m.group("word"):
+        w = m.group("word").lower()
+        order = _ORDER_WORDS.get(w) or int(w[:-2])
+    elif top or bottom:
+        if top != bottom:
+            raise ParseError("Write a higher derivative as d^2/dx^2 (the same number on top and bottom).")
+        order = int(top)
+    else:
+        return 1
+    if not 1 <= order <= MAX_ORDER:
+        raise UnsupportedProblem(f"Derivatives up to order {MAX_ORDER} are supported.")
+    return order
 
 
 def _pick_var(expr, var: str | None) -> sp.Symbol:
@@ -56,9 +76,10 @@ def _solve(problem: str, var: str | None = None) -> Solution:
         body = text[m.end():].strip()
         if m.group(0).lower().lstrip().startswith("diff"):   # diff(expr) -> expr
             body = body[1:-1] if body.endswith(")") else body[1:]
+        order = _derivative_order(m)
         expr = parse(body)
-        x = sp.Symbol(m.group(1)) if m.group(1) else _pick_var(expr, var)
-        return solve_derivative(expr, x, problem)
+        x = sp.Symbol(m.group("var")) if m.group("var") else _pick_var(expr, var)
+        return solve_derivative(expr, x, problem, order)
 
     # ---- integrals: "integrate x^2 sin(x)", "∫ x dx", "integrate x^2 from 0 to 1" ----
     if INT_RE.match(text):

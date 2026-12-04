@@ -8,12 +8,16 @@ from sympy.calculus.util import continuous_domain
 from sympy.integrals.manualintegrate import integral_steps, manualintegrate
 
 from .models import Solution, Step, fmt, fmt_latex, sub
+from .parser import ParseError
 from .verify import same_expr
 from .integral_walks import parts_walk, usub_walk, power_walk, back_walk, limits_walk
 
 INT_RE = re.compile(r"^\s*(?:integrate\b|integral\s+of\b|int\b|∫)\s*", re.I)
 _LIMITS = re.compile(r"\s+from\s+(.+?)\s+to\s+(.+?)\s*$", re.I)
 _DVAR = re.compile(r"\s+d([a-zA-Z])\s*$")
+_BOUND = r"(\{[^{}]*\}|\([^()]*\)|[-+]?[\w.]+)"
+_BOUNDS = re.compile(r"^_\s*" + _BOUND + r"\s*\^\s*" + _BOUND + r"\s*")
+_BARE_TO = re.compile(r"(?<![A-Za-z])to(?![A-Za-z])")
 
 
 def _disp(e):
@@ -130,9 +134,16 @@ def parse_integral(text: str):
     """-> (integrand_text, var or None, (lo, hi) or None)"""
     body = INT_RE.sub("", text, count=1)
     lim = None
+    m = _BOUNDS.match(body)
+    if m:
+        lim, body = tuple(g[1:-1] if g[0] in "{(" and g[-1] in "})" else g for g in m.groups()), body[m.end():]
     m = _LIMITS.search(body)
     if m:
+        if lim:
+            raise ParseError("Give the limits once: either ∫_a^b or 'from a to b'.")
         lim, body = (m.group(1), m.group(2)), body[:m.start()]
+    if _BARE_TO.search(body):
+        raise ParseError("Write the limits as ∫_a^b or 'integrate ... from a to b'.")
     var = None
     m = _DVAR.search(body)
     if m:
@@ -147,6 +158,16 @@ def _crosses_singularity(expr, x, lo, hi) -> bool:
         return continuous_domain(expr, x, span) != span
     except (TypeError, NotImplementedError):
         return False
+
+
+def _abs_logs(F, x, expr):
+    """log(u) -> log(|u|) unless u is positive for every real x. Same derivative, valid on both sides of a pole."""
+    if expr.has(sp.log):     # the integrand is only defined where its own logs are, so |.| would widen the domain
+        return F
+    xr = sp.Dummy("x", real=True)
+    reps = {l: sp.log(sp.Abs(l.args[0])) for l in F.atoms(sp.log)
+            if len(l.args) == 1 and l.args[0].has(x) and l.args[0].subs(x, xr).is_positive is not True}
+    return F.xreplace(reps) if reps else F
 
 
 def solve_integral(expr, x, problem, limits=None) -> Solution:
@@ -165,35 +186,37 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
         F = sp.integrate(expr, x)
         sol.detailed = False
         back = sp.simplify(sp.diff(F, x) - expr) == 0 and not F.has(sp.Integral)
+        Fs = _abs_logs(F, x, expr)
         sol.steps = [Step("solve_with_cas", "No detailed steps for this integral yet; solved by computer algebra.",
-                          _I(expr, x), fmt(F), _IL(expr, x), sp.latex(F), back)]
-        sol.answer, sol.answer_latex = fmt(F) + " + C", sp.latex(F) + " + C"
+                          _I(expr, x), fmt(Fs), _IL(expr, x), sp.latex(Fs), back)]
+        sol.answer, sol.answer_latex = fmt(Fs) + " + C", sp.latex(Fs) + " + C"
         sol.verified = back
         return sol
     sol.steps = w.steps
     ok = sp.simplify(sp.diff(F, x) - expr) == 0
+    Fs = _abs_logs(F, x, expr)
     for s in sol.steps:
         if not ok:
             s.fail()
     if len(sol.steps) > 1:
-        sol.steps.append(Step("combine", "Put the pieces together (and simplify).", _I(expr, x), fmt(F),
-                              _IL(expr, x), sp.latex(F), ok))
+        sol.steps.append(Step("combine", "Put the pieces together (and simplify).", _I(expr, x), fmt(Fs),
+                              _IL(expr, x), sp.latex(Fs), ok))
     sol.steps.append(Step("check_by_derivative", "Check: differentiate the result; you must get the original integrand back.",
-                          f"d/d{fmt(x)}[{fmt(F)}]", fmt(sp.diff(F, x)) + ("   ✓" if ok else ""),
-                          rf"\frac{{d}}{{d{sp.latex(x)}}}\left[{sp.latex(F)}\right]", sp.latex(sp.diff(F, x)), ok))
+                          f"d/d{fmt(x)}[{fmt(Fs)}]", fmt(sp.diff(F, x)) + ("   ✓" if ok else ""),
+                          rf"\frac{{d}}{{d{sp.latex(x)}}}\left[{sp.latex(Fs)}\right]", sp.latex(sp.diff(F, x)), ok))
     if limits:
         lo, hi = limits
-        Fhi, Flo = F.subs(x, hi), F.subs(x, lo)
+        Fhi, Flo = Fs.subs(x, hi), Fs.subs(x, lo)
         val = sp.simplify(Fhi - Flo)
         sol.steps.append(Step("evaluate_limits", f"Definite integral: evaluate at the limits, F({fmt(hi)}) − F({fmt(lo)}). (+C cancels.)",
-                              f"[{fmt(F)}] from {fmt(lo)} to {fmt(hi)}", f"{fmt(Fhi)} − ({fmt(Flo)}) = {fmt(val)}",
-                              rf"\left[{sp.latex(F)}\right]_{{{sp.latex(lo)}}}^{{{sp.latex(hi)}}}", sp.latex(val),
+                              f"[{fmt(Fs)}] from {fmt(lo)} to {fmt(hi)}", f"{fmt(Fhi)} − ({fmt(Flo)}) = {fmt(val)}",
+                              rf"\left[{sp.latex(Fs)}\right]_{{{sp.latex(lo)}}}^{{{sp.latex(hi)}}}", sp.latex(val),
                               ok and sp.simplify(val - sp.integrate(expr, (x, lo, hi))) == 0,
-                              walk=limits_walk(F, x, lo, hi, val), title="Evaluate at the limits"))
+                              walk=limits_walk(Fs, x, lo, hi, val), title="Evaluate at the limits"))
         sol.answer, sol.answer_latex = fmt(val), sp.latex(val)
         if val.is_number and not val.is_Rational:
             sol.alt_forms = [f"≈ {sp.N(val, 8)}"]
     else:
-        sol.answer, sol.answer_latex = fmt(F) + " + C", sp.latex(F) + " + C"
+        sol.answer, sol.answer_latex = fmt(Fs) + " + C", sp.latex(Fs) + " + C"
     sol.verified = all(s.verified for s in sol.steps)
     return sol

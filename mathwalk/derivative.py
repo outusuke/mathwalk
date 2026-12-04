@@ -133,7 +133,27 @@ def _rewrite(expr, x):
     return "sympy_fallback", "Differentiate directly.", sp.diff(expr, x), []
 
 
-def solve_derivative(expr, x: sp.Symbol, problem: str) -> Solution:
+MAX_ORDER = 5
+_ORDINAL = {1: "First", 2: "Second", 3: "Third", 4: "Fourth", 5: "Fifth"}
+
+
+def solve_derivative(expr, x: sp.Symbol, problem: str, order: int = 1) -> Solution:
+    sol, cur = _derivative_once(expr, x, problem)
+    for k in range(2, order + 1):
+        nxt, cur = _derivative_once(cur, x, problem)
+        if k == 2:
+            for s in sol.steps:
+                s.explain = f"({_ORDINAL[1]} derivative) {s.explain}"
+        for s in nxt.steps:
+            s.explain = f"({_ORDINAL[k]} derivative) {s.explain}"
+        sol.steps += nxt.steps
+        sol.verified = sol.verified and nxt.verified
+        sol.answer, sol.answer_latex = nxt.answer, nxt.answer_latex
+    return sol
+
+
+def _derivative_once(expr, x: sp.Symbol, problem: str):
+    """-> (Solution, the simplified derivative as an expression)"""
     truth = sp.diff(expr, x)
     sol = Solution(problem=problem, type="derivative")
     cur = sp.Derivative(expr, x)
@@ -153,4 +173,4 @@ def solve_derivative(expr, x: sp.Symbol, problem: str) -> Solution:
         cur = simp
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
     sol.verified = all(s.verified for s in sol.steps) and same_expr(cur, truth)
-    return sol
+    return sol, cur

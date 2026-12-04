@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import re
+import unicodedata
+
 import sympy as sp
 from sympy.parsing.sympy_parser import (
     parse_expr, standard_transformations,
@@ -20,7 +22,10 @@ _NAMES = (
 ).split()
 # parse_expr evals its input, so it only gets these names and no builtins
 _NAMESPACE = {"__builtins__": {}, **{n: getattr(sp, n) for n in _NAMES}, "abs": sp.Abs, "max": sp.Max, "min": sp.Min,
-              "log10": lambda a: sp.log(a, 10), "log2": lambda a: sp.log(a, 2)}
+              "log10": lambda a: sp.log(a, 10), "log2": lambda a: sp.log(a, 2),
+              **{"arc" + n: getattr(sp, "a" + n) for n in "sin cos tan cot sec csc sinh cosh tanh".split()}}
+_WORD = re.compile(r"[A-Za-z]+")
+_STOPWORDS = frozenset("is of to or in at by if on and the for are ans let set use".split())
 _FORBIDDEN = re.compile(r"__|[\"'`\[\]{}:;@\\]|\.\s*[A-Za-z_]|\blambda\b")
 
 _REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2", "³": "^3", "π": " pi "}
@@ -47,8 +52,25 @@ def has_decimals(text: str) -> bool:
     return bool(_DECIMAL.search(normalize(text)))
 
 
+def _is_greek(name: str) -> bool:
+    try:
+        unicodedata.lookup("GREEK SMALL LETTER " + name)
+        return True
+    except KeyError:
+        return False
+
+
+def _reject_words(src: str) -> None:
+    """Short runs of letters are products (xy = x*y). Longer ones and common English words are not maths."""
+    for w in _WORD.findall(src):
+        if len(w) > 1 and w not in _NAMESPACE and not _is_greek(w) and (len(w) >= 4 or w.lower() in _STOPWORDS):
+            raise ParseError(f"I don't recognise the word {w!r}. Type just the maths, like x+1=3, with single-letter "
+                             "variables and functions such as sin(x). Write a product of letters with *, e.g. a*b*c*d.")
+
+
 def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
     src = normalize(text)
+    _reject_words(src)
     if _FORBIDDEN.search(src):
         raise ParseError(f"Could not parse {text!r}: that input uses characters or names that are not allowed")
     try:

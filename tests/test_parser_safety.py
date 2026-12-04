@@ -23,8 +23,9 @@ def test_code_is_rejected_and_never_runs(q, tmp_path, monkeypatch):
     assert not (tmp_path / "pwned").exists()
 
 
-def test_builtin_names_are_plain_symbols():
-    assert {s.name for s in parse("open").free_symbols} == {"o", "p", "n"}
+def test_builtin_names_are_not_reachable():
+    with pytest.raises(ParseError):
+        parse("open")
 
 
 @pytest.mark.parametrize("q,ans", [("2x+3=11", "x = 4"), ("abs(x)=3", "x = -3   or   x = 3"), ("|x-2|=5", "x = -3   or   x = 7")])

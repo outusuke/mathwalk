@@ -70,7 +70,7 @@ Don't show a step or an answer to a learner as proven unless `verified` is true.
 
 ```bash
 podman build -t mathwalk -f Containerfile .
-podman run -d --init --restart=always --replace --name mathwalk --network host mathwalk
+podman run -d --init --restart=always --replace --name mathwalk -p 127.0.0.1:8000:8000 mathwalk
 ```
 
 Then open http://127.0.0.1:8000.

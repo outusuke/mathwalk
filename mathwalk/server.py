@@ -6,6 +6,7 @@
 import argparse
 import json
 import multiprocessing as mp
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
@@ -19,6 +20,10 @@ _VENDOR_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; cha
 TIMEOUT = 10        # seconds per problem
 MAX_LEN = 300       # characters per problem
 MEM_LIMIT = 1 << 30 # 1 GiB per solve
+MAX_CONCURRENT = 4  # solves running at once; the rest get a 503
+_slots = threading.BoundedSemaphore(MAX_CONCURRENT)
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
+       "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
 def _worker(conn, q, var):
@@ -41,21 +46,26 @@ def solve_isolated(q, var):
     """Run in a child process so a hang/crash/memory blow-up can never take the server down."""
     if len(q) > MAX_LEN:
         return 400, {"error": f"Problem too long (max {MAX_LEN} characters)."}
-    ctx = mp.get_context("fork")
-    parent, child = ctx.Pipe(False)
-    proc = ctx.Process(target=_worker, args=(child, q, var), daemon=True)
-    proc.start()
-    child.close()
+    if not _slots.acquire(blocking=False):
+        return 503, {"error": "The server is busy. Try again in a moment."}
     try:
-        if parent.poll(TIMEOUT):
-            return parent.recv()
-        return 500, {"error": f"This took longer than {TIMEOUT}s, so it was stopped. Try a simpler problem."}
-    except EOFError:
-        return 500, {"error": "The solver crashed on this input (likely too big)."}
+        ctx = mp.get_context("fork")
+        parent, child = ctx.Pipe(False)
+        proc = ctx.Process(target=_worker, args=(child, q, var), daemon=True)
+        proc.start()
+        child.close()
+        try:
+            if parent.poll(TIMEOUT):
+                return parent.recv()
+            return 500, {"error": f"This took longer than {TIMEOUT}s, so it was stopped. Try a simpler problem."}
+        except EOFError:
+            return 500, {"error": "The solver crashed on this input (likely too big)."}
+        finally:
+            if proc.is_alive():
+                proc.kill()
+            proc.join(1)
     finally:
-        if proc.is_alive():
-            proc.kill()
-        proc.join(1)
+        _slots.release()
 
 
 def vendor_file(url_path: str):
@@ -72,12 +82,14 @@ def vendor_file(url_path: str):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 15    # drop clients that stall mid-request
+
     def _send(self, code, body: bytes, ctype: str, headers: dict | None = None):
         try:
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            for k, v in (headers or {}).items():
+            for k, v in {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", **(headers or {})}.items():
                 self.send_header(k, v)
             self.send_header("Connection", "close")
             self.end_headers()
@@ -88,18 +100,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/":
-            return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+            return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8", {"Content-Security-Policy": CSP})
         if url.path == "/api/solve":
             q = parse_qs(url.query).get("q", [""])[0]
             var = parse_qs(url.query).get("var", [None])[0]
             code, data = solve_isolated(q, var or None)
-            return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json")
+            return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json",
+                              {"Retry-After": "2"} if code == 503 else None)
         if url.path.startswith("/vendor/"):
             f = vendor_file(url.path)
             if f is None:
                 return self._send(404, b"not found", "text/plain")
             return self._send(200, f.read_bytes(), _VENDOR_TYPES.get(f.suffix, "application/octet-stream"),
-                              {"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
+                              {"Cache-Control": "public, max-age=86400"})
         if url.path == "/health":
             return self._send(200, b"ok", "text/plain")
         self._send(404, b"not found", "text/plain")

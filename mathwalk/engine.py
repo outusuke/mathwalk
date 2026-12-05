@@ -213,8 +213,10 @@ def _with_domain(sol, text, ineq=None):
             sol.answer = "   or   ".join(kept) or "No solution"
             if not kept:
                 sol.answer_latex = sol.answer
-            sol.verified = False
-            sol.alt_forms.append(f"{x} = {shown} makes a denominator 0 in the original, so it is not an answer.")
+            gone = ", ".join(fmt(h) for h in holes if fmt(h) in {q[len(f"{x} = "):] for q in parts})
+            sol.steps.append(make_step("reject_undefined", f"{x} = {gone} makes a denominator 0 in the original equation, so it is thrown out.",
+                                       "   or   ".join(parts), sol.answer,
+                                       all(_is_pole(text, x, h) for h in holes if fmt(h) in gone.split(", "))))
     return sol
 
 

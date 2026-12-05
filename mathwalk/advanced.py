@@ -86,11 +86,12 @@ def solve_rational(eq, x, problem):
     dens = [d for d in (sp.denom(sp.together(t)) for t in (eq.lhs, eq.rhs)) if d.has(x)]
     lcd = sp.factor(sp.lcm(*dens)) if len(dens) > 1 else dens[0]
     bad = sorted(sp.solve(lcd, x), key=lambda r: sp.re(sp.N(r)))
-    sol.steps.append(make_step(
-        "restrictions", "A denominator can't be 0, so find the values x is not allowed to take.",
-        eq, f"{x} ≠ {', '.join(fmt(b) for b in bad)}",
-        V.same_set(sp.Union(*[sp.solveset(d, x, V.CX) for d in dens]), sp.FiniteSet(*bad)),
-        substeps=[sub(f"Set the denominator {fmt(lcd)} = 0 and solve.")]))
+    if bad:   # 3^x in a denominator is never 0, so there is nothing to exclude
+        sol.steps.append(make_step(
+            "restrictions", "A denominator can't be 0, so find the values x is not allowed to take.",
+            eq, f"{x} ≠ {', '.join(fmt(b) for b in bad)}",
+            V.same_set(sp.Union(*[sp.solveset(d, x, V.CX) for d in dens]), sp.FiniteSet(*bad)),
+            substeps=[sub(f"Set the denominator {fmt(lcd)} = 0 and solve.")]))
     new = _eq(sp.expand(sp.cancel(eq.lhs * lcd)), sp.expand(sp.cancel(eq.rhs * lcd)))
     said, bal = balance(eq, new, "*", lcd)
     sol.steps.append(make_step(

@@ -94,6 +94,15 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
         push("simplify_sides", "Expand brackets and combine like terms on each side.", _eq(l, r))
 
     pl, pr = sp.Poly(l, x), sp.Poly(r, x)
+    hl = sum((t for t in l.as_ordered_terms() if sp.degree(t, x) > 1), sp.S.Zero)
+    hr = sum((t for t in r.as_ordered_terms() if sp.degree(t, x) > 1), sp.S.Zero)
+    if hl == hr != 0:       # e.g. x^2 on both sides: it cancels, which is why this is still linear
+        new_l, new_r = sp.expand(l - hl), sp.expand(r - hr)
+        said, bal = balance(cur, _eq(new_l, new_r), "-", hl)
+        push("cancel_higher_terms", f"{said}; the same power of x is on both sides, so it cancels.",
+             _eq(new_l, new_r), balanced=bal, substeps=both("-", hl))
+        l, r = new_l, new_r
+        pl, pr = sp.Poly(l, x), sp.Poly(r, x)
     dens = [c.q for c in (*pl.all_coeffs(), *pr.all_coeffs()) if c.is_Rational]
     lcd = sp.Integer(math.lcm(*map(int, dens)))
     if lcd > 1:

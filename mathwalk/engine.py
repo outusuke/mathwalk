@@ -138,6 +138,8 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     # ---- inequalities: x^2-5x+6>0, 2x+3<=11 ---------------------------------
     if REL_RE.search(text) and "->" not in text and "=" not in text.replace("<=", "").replace(">=", "").replace("≤", "").replace("≥", ""):
         l, op, r = parse_inequality(text)
+        if not (l.free_symbols | r.free_symbols) and var is None:
+            return _constant_relation(text, l, op, r, problem)
         x = _pick_var(l + r, var)
         if any(t.has(x) for t in (l - r).atoms(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc)):
             # SymPy gives one turn of a periodic answer, so only the shapes we can prove are answered
@@ -146,27 +148,11 @@ def _solve(problem: str, var: str | None = None) -> Solution:
                 raise UnsupportedProblem("No proven answer for this inequality. Inequalities with sin, cos or tan "
                                          "are supported as trig(a*x + b) compared with a number, e.g. sin(x) > 1/2.")
             return sol
-        return solve_inequality(l, op, r, x, problem)
+        return _with_domain(solve_inequality(l, op, r, x, problem), text)
 
     # ---- equations -----------------------------------------------------------
     if text.count("=") == 1:
-        eq = parse_equation(text)
-        if sp.Symbol("i") in eq.free_symbols and eq.has(sp.exp) and eq.has(sp.pi):
-            raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
-        if not (eq.lhs.free_symbols | eq.rhs.free_symbols) and var is None:
-            return _constant_equation(eq, text, problem)
-        x = _pick_var(eq.lhs + eq.rhs, var)
-        if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
-            return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)
-        try:
-            deg = sp.Poly(sp.expand(eq.lhs - eq.rhs), x).degree()
-        except sp.PolynomialError:
-            deg = None
-        if deg in (0, 1, -sp.oo) and eq.lhs.is_polynomial(x) and eq.rhs.is_polynomial(x):   # 0 or -oo = x cancelled out (contradiction / identity)
-            return solve_linear(eq, x, problem)
-        if deg == 2:
-            return solve_quadratic(eq, x, problem)
-        return _advanced(eq, x, problem)
+        return _with_domain(_solve_equation(text, var, problem), text)
 
     if "=" in text:
         raise UnsupportedProblem("Expected exactly one '=' sign.")
@@ -176,6 +162,100 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     if not expr.free_symbols:
         return solve_arithmetic(text)
     return _simplify_expression(expr, problem)
+
+
+def _solve_equation(text, var, problem):
+    eq = parse_equation(text)
+    if sp.Symbol("i") in eq.free_symbols and eq.has(sp.exp) and eq.has(sp.pi):
+        raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
+    if not (eq.lhs.free_symbols | eq.rhs.free_symbols) and var is None:
+        return _constant_equation(eq, text, problem)
+    x = _pick_var(eq.lhs + eq.rhs, var)
+    if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
+        return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)
+    try:
+        deg = sp.Poly(sp.expand(eq.lhs - eq.rhs), x).degree()
+    except sp.PolynomialError:
+        deg = None
+    if deg in (0, 1, -sp.oo) and eq.lhs.is_polynomial(x) and eq.rhs.is_polynomial(x):   # 0 or -oo = x cancelled out (contradiction / identity)
+        return solve_linear(eq, x, problem)
+    if deg == 2:
+        return solve_quadratic(eq, x, problem)
+    return _advanced(eq, x, problem)
+
+def _with_domain(sol, text):
+    """Plain parsing cancels x/x to 1, which silently puts x = 0 back into the domain; say so again."""
+    pts = _lost_points(text)
+    if not pts or " except " in sol.answer:
+        return sol
+    x, holes = pts
+    shown = ", ".join(fmt(h) for h in holes)
+    if sol.answer.startswith("All real numbers"):
+        sol.answer = f"All real numbers except {x} = {shown}"
+        sol.answer_latex = f"\\text{{All real numbers except }} {fmt_latex(x)} = {', '.join(fmt_latex(h) for h in holes)}"
+        sol.steps.append(make_step("restrictions", "A denominator can't be 0, so these values are not allowed.",
+                                   text.strip(), f"{x} ≠ {shown}", all(_is_pole(text, x, h) for h in holes)))
+        return sol
+    parts = sol.answer.split("   or   ")
+    if all(p.startswith(f"{x} = ") for p in parts):
+        kept = [p for p in parts if p[len(f"{x} = "):] not in {fmt(h) for h in holes}]
+        if len(kept) != len(parts):
+            sol.answer = "   or   ".join(kept) or "No solution"
+            if not kept:
+                sol.answer_latex = sol.answer
+            sol.verified = False
+            sol.alt_forms.append(f"{x} = {shown} makes a denominator 0 in the original, so it is not an answer.")
+    return sol
+
+
+def _typed_exprs(text):
+    parts = [t for t in re.split(r"<=|>=|<|>|≤|≥|=", normalize(text)) if t.strip()]
+    return [parse(t, evaluate=False) for t in parts]
+
+
+def _typed_symbols(text):
+    return set().union(*(e.free_symbols for e in _typed_exprs(text)))
+
+
+def _lost_points(text):
+    """(unknown, points where a denominator of the problem exactly as typed is 0), or None."""
+    exprs = _typed_exprs(text)
+    syms = _typed_symbols(text)
+    if len(syms) != 1:
+        return None
+    x = next(iter(syms))
+    holes = set()
+    for e in exprs:
+        for p in e.atoms(sp.Pow):
+            if p.exp.is_number and p.exp.is_negative and p.base.has(x):
+                s = sp.solveset(p.base, x, sp.S.Reals)
+                if not isinstance(s, sp.FiniteSet):
+                    return None
+                holes |= set(s)
+    if not holes:
+        return None
+    return x, sorted(holes, key=lambda h: float(sp.N(h)))
+
+
+def _is_pole(text, x, h):
+    return any(p.base.subs(x, h) == 0 for e in _typed_exprs(text) for p in e.atoms(sp.Pow)
+               if p.exp.is_number and p.exp.is_negative and p.base.has(x))
+
+
+def _constant_relation(text, l, op, r, problem):
+    """The unknown cancelled (x - x < 1, x/x >= 1): true everywhere it is defined, or nowhere."""
+    if not _typed_symbols(text):
+        raise UnsupportedProblem("No variable found.")
+    holds = {"<": l < r, "<=": l <= r, ">": l > r, ">=": l >= r}[op]
+    if holds not in (sp.true, sp.false):
+        raise UnsupportedProblem("Could not decide whether this holds.")
+    d = float(sp.N(l - r))
+    by_number = {"<": d < 0, "<=": d <= 0, ">": d > 0, ">=": d >= 0}[op]
+    sol = Solution(problem=problem, type="inequality")
+    sol.steps.append(make_step("compare_sides", "No unknown is left, so just compare the two sides.",
+                               text.strip(), "true" if holds else "false", bool(holds) == by_number))
+    sol.answer = sol.answer_latex = "All real numbers" if holds else "No solution"
+    return _with_domain(sol, text)
 
 
 def _constant_equation(eq, text, problem):
@@ -249,13 +329,18 @@ def _generic_equation(eq, x, problem) -> Solution:
     if isinstance(result, sp.ConditionSet):
         raise UnsupportedProblem("This equation type isn't supported yet, so no reliable answer can be given.")
     sol = Solution(problem=problem, type="equation_generic", detailed=False)
+    gap = sp.Complement(sp.S.Reals, result)
+    shown = f"All real numbers except {fmt(x)} = {', '.join(fmt(g) for g in sorted(gap, key=lambda g: float(sp.N(g))))}" \
+        if isinstance(gap, sp.FiniteSet) and result != sp.S.Reals else fmt(result)
     sol.steps.append(make_step("solve_with_cas",
                                "No detailed steps available for this equation type yet; solved by computer algebra.",
-                               eq, fmt(result), check=V.sampled(V.eq_agrees(eq, x, result))))
+                               eq, shown, check=V.sampled(V.eq_agrees(eq, x, result))))
     if result == sp.S.EmptySet:
         sol.answer = sol.answer_latex = "No solution"
     elif result == sp.S.Reals:
-        sol.answer = sol.answer_latex = "All numbers"
+        sol.answer = sol.answer_latex = "All real numbers"
+    elif shown != fmt(result):
+        sol.answer = sol.answer_latex = shown
     else:
         sol.answer, sol.answer_latex = fmt(result), sp.latex(result)
     if _has_complex_roots(eq, x):

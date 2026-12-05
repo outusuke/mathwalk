@@ -15,7 +15,7 @@ from .quadratic import solve_quadratic
 from . import advanced
 from .integral import INT_RE, parse_integral, solve_integral
 from .systems import split_system, solve_system
-from .inequality import REL_RE, parse_inequality, solve_inequality
+from .inequality import REL_RE, parse_inequality, solve_inequality, set_ineq_text, _OPS
 from .trig_inequality import solve_trig_inequality
 from . import verify as V
 from .verify import same_expr
@@ -148,7 +148,7 @@ def _solve(problem: str, var: str | None = None) -> Solution:
                 raise UnsupportedProblem("No proven answer for this inequality. Inequalities with sin, cos or tan "
                                          "are supported as trig(a*x + b) compared with a number, e.g. sin(x) > 1/2.")
             return sol
-        return _with_domain(solve_inequality(l, op, r, x, problem), text)
+        return _with_domain(solve_inequality(l, op, r, x, problem), text, (l, op, r))
 
     # ---- equations -----------------------------------------------------------
     if text.count("=") == 1:
@@ -183,7 +183,7 @@ def _solve_equation(text, var, problem):
         return solve_quadratic(eq, x, problem)
     return _advanced(eq, x, problem)
 
-def _with_domain(sol, text):
+def _with_domain(sol, text, ineq=None):
     """Plain parsing cancels x/x to 1, which silently puts x = 0 back into the domain; say so again."""
     pts = _lost_points(text)
     if not pts or " except " in sol.answer:
@@ -194,6 +194,16 @@ def _with_domain(sol, text):
         sol.answer = f"All real numbers except {x} = {shown}"
         sol.answer_latex = f"\\text{{All real numbers except }} {fmt_latex(x)} = {', '.join(fmt_latex(h) for h in holes)}"
         sol.steps.append(make_step("restrictions", "A denominator can't be 0, so these values are not allowed.",
+                                   text.strip(), f"{x} ≠ {shown}", all(_is_pole(text, x, h) for h in holes)))
+        return sol
+    if ineq is not None and sol.answer != "No solution":
+        l, op, r = ineq
+        truth = sp.solveset(_OPS[op](l, r), x, sp.S.Reals)
+        if isinstance(truth, sp.ConditionSet) or not any(truth.contains(h) == sp.true for h in holes):
+            return sol
+        left = truth - sp.FiniteSet(*holes)
+        sol.answer, sol.answer_latex = set_ineq_text(left, x), set_ineq_text(left, x, latex=True)
+        sol.steps.append(make_step("restrictions", "A denominator can't be 0, so take these values out of the answer.",
                                    text.strip(), f"{x} ≠ {shown}", all(_is_pole(text, x, h) for h in holes)))
         return sol
     parts = sol.answer.split("   or   ")

@@ -314,8 +314,38 @@ def _solve_abs_cases(l, op, r, x, problem):
     return _finish(sol, result, x)
 
 
+def _solve_cancelling(l, op, r, x, problem):
+    """A fraction that cancels to a constant against the other side, e.g. (x^2-1)/(x-1) > x + 1."""
+    f = sp.together(l - r)
+    num, den = sp.fraction(f)
+    if not den.has(x):
+        return None
+    g = sp.cancel(f)
+    if g.has(x):
+        return None
+    dz = sp.solveset(den, x, R)
+    if not dz.is_finite_set or dz == sp.S.EmptySet:
+        return None
+    holds = _OPS[op](g, 0)
+    if holds not in (sp.true, sp.false):
+        return None
+    sol = Solution(problem=problem, type="inequality_cancelling")
+    cur = _rel(l, op, r)
+    sol.steps.append(make_step("cancel_fraction", "Combine into one fraction and cancel the common factor; only a number is left.",
+                               cur, _rel(g, op, 0), sp.simplify(f - g) == 0))
+    sol.steps.append(make_step("excluded_points", f"The fraction was not defined where {fmt(sp.factor(den))} = 0, so those values stay out.",
+                               _rel(g, op, 0), ", ".join(f"{x} ≠ {fmt(d)}" for d in dz),
+                               all(sp.simplify(den.subs(x, d)) == 0 for d in dz)))
+    result = R - dz if holds == sp.true else sp.S.EmptySet
+    return _finish(sol, result, x)
+
+
 def solve_inequality(l, op, r, x, problem) -> Solution:
     truth = _truth(l, op, r, x)
+    if truth.has(sp.ConditionSet):
+        sol = _solve_cancelling(l, op, r, x, problem)
+        if sol is not None:
+            return sol
     try:
         deg = sp.Poly(sp.expand(sp.together(l - r)), x).degree() if not sp.denom(sp.together(l - r)).has(x) else None
     except sp.PolynomialError:

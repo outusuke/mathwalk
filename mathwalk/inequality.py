@@ -278,6 +278,42 @@ def _solve_sign_table(l, op, r, x, truth, problem):
     return _finish(sol, result, x)
 
 
+def _solve_abs_cases(l, op, r, x, problem):
+    """Several |linear| terms: split the line where each one changes sign and solve each piece without bars."""
+    bars = sorted((a for a in (l - r).atoms(sp.Abs) if a.has(x)), key=fmt)
+    try:
+        if not bars or any(sp.Poly(b.args[0], x).degree() != 1 for b in bars):
+            return None
+        cuts = sorted({sp.solve(b.args[0], x)[0] for b in bars}, key=lambda v: float(sp.N(v)))
+    except SOFT_ERRORS:
+        return None
+    sol = Solution(problem=problem, type="inequality_abs_cases")
+    sol.steps.append(make_step("abs_breakpoints", "Each |...| changes form where its inside is 0, so cut the line there.",
+                               _rel(l, op, r), ", ".join(f"{x} = {fmt(c)}" for c in cuts),
+                               all(any(sp.simplify(b.args[0].subs(x, c)) == 0 for b in bars) for c in cuts)))
+    edges = [-sp.oo] + cuts + [sp.oo]
+    pieces, notes, ok = [], [], True
+    for lo, hi in zip(edges, edges[1:]):
+        t = hi - 1 if lo == -sp.oo else lo + 1 if hi == sp.oo else (lo + hi) / 2
+        seg = sp.Interval(lo, hi)
+        sign = {b: sp.sign(b.args[0].subs(x, t)) for b in bars}
+        l2, r2 = (e.xreplace({b: sign[b] * b.args[0] for b in bars}) for e in (l, r))
+        part = sp.solveset(_OPS[op](sp.expand(l2), sp.expand(r2)), x, seg)
+        if isinstance(part, sp.ConditionSet):
+            return None
+        for probe in (t, t + (hi - t) / 3 if hi != sp.oo else t + 2):
+            ok = ok and sp.simplify((l - r).subs(x, probe) - (l2 - r2).subs(x, probe)) == 0
+        pieces.append(part)
+        notes.append(sub(f"On {set_interval_text(seg)}: {_rel(sp.expand(l2), op, sp.expand(r2))} gives "
+                         f"{set_ineq_text(part, x)}"))
+    sol.steps.append(make_step("abs_cases", "On each piece the bars can be dropped (flip the sign of an inside that is negative), then solve.",
+                               ", ".join(f"{x} = {fmt(c)}" for c in cuts), "one answer per piece", ok, substeps=notes))
+    result = sp.Union(*pieces)
+    sol.steps.append(make_step("combine_pieces", "Combine the pieces.", "one answer per piece", set_ineq_text(result, x),
+                               check=V.sampled(V.ineq_agrees(_OPS[op], l, r, x, result))))
+    return _finish(sol, result, x)
+
+
 def solve_inequality(l, op, r, x, problem) -> Solution:
     truth = _truth(l, op, r, x)
     try:
@@ -292,6 +328,10 @@ def solve_inequality(l, op, r, x, problem) -> Solution:
         sol = None
     if sol is not None:
         return sol
+    if truth.has(sp.ConditionSet):
+        sol = _solve_abs_cases(l, op, r, x, problem)
+        if sol is not None:
+            return sol
     if truth.has(sp.ConditionSet) or V.ineq_refuted(_OPS[op], l, r, x, truth):
         from .engine import UnsupportedProblem
         raise UnsupportedProblem("This inequality isn't supported yet, so no reliable answer can be given.")

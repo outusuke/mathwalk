@@ -10,6 +10,7 @@ from sympy.integrals.manualintegrate import integral_steps, manualintegrate
 
 from .models import Solution, Step, fmt, fmt_latex, sub
 from .parser import ParseError
+from . import verify as V
 from .verify import same_expr
 from .integral_walks import parts_walk, usub_walk, power_walk, back_walk, limits_walk
 
@@ -171,6 +172,49 @@ def _abs_logs(F, x, expr):
     return F.xreplace(reps) if reps else F
 
 
+def _at(F, x, p):
+    return sp.limit(F, x, p) if p in (sp.oo, -sp.oo) else F.subs(x, p)
+
+
+def _numeric_integral_agrees(expr, x, lo, hi, val) -> bool:
+    try:
+        want = complex(sp.N(val))
+        got = complex(sp.Integral(expr, (x, lo, hi)).evalf(15))
+        return abs(got - want) < 1e-6 * (1 + abs(want))
+    except SOFT_ERRORS:
+        return False
+
+
+def _integral_by_cas(expr, x, limits, sol) -> Solution:
+    """No rule tree for this integrand: let SymPy do it. A real x lets it handle things like Abs(x)."""
+    from .engine import UnsupportedProblem
+    sol.detailed = False
+    why = "No detailed steps for this integral yet; solved by computer algebra."
+    xr = sp.Dummy("x", real=True)
+    er = expr.subs(x, xr)
+    if limits:
+        lo, hi = limits
+        val = sp.integrate(er, (xr, lo, hi))
+        if val.has(sp.Integral, sp.nan, sp.zoo):
+            raise UnsupportedProblem("Could not find the value of this integral.")
+        sol.steps = [Step("solve_with_cas", why, _I(expr, x), fmt(val), _IL(expr, x), sp.latex(val), False,
+                          check=V.sampled(_numeric_integral_agrees(expr, x, lo, hi, val)))]
+        sol.answer, sol.answer_latex = fmt(val), sp.latex(val)
+        return sol
+    F = sp.integrate(expr, x)
+    back = not F.has(sp.Integral) and sp.simplify(sp.diff(F, x) - expr) == 0
+    if F.has(sp.Integral):
+        Fr = sp.integrate(er, xr)
+        if Fr.has(sp.Integral):
+            raise UnsupportedProblem("Could not find an antiderivative for this.")
+        F, back = Fr.subs(xr, x), sp.simplify(sp.diff(Fr, xr) - er) == 0
+    Fs = _abs_logs(F, x, expr)
+    sol.steps = [Step("solve_with_cas", why, _I(expr, x), fmt(Fs), _IL(expr, x), sp.latex(Fs), back)]
+    sol.answer, sol.answer_latex = fmt(Fs) + " + C", sp.latex(Fs) + " + C"
+    sol.verified = back
+    return sol
+
+
 def solve_integral(expr, x, problem, limits=None) -> Solution:
     if limits and _crosses_singularity(expr, x, *limits):
         from .engine import UnsupportedProblem
@@ -184,15 +228,7 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
         if F.has(sp.Integral):
             raise ValueError("incomplete")
     except SOFT_ERRORS:
-        F = sp.integrate(expr, x)
-        sol.detailed = False
-        back = sp.simplify(sp.diff(F, x) - expr) == 0 and not F.has(sp.Integral)
-        Fs = _abs_logs(F, x, expr)
-        sol.steps = [Step("solve_with_cas", "No detailed steps for this integral yet; solved by computer algebra.",
-                          _I(expr, x), fmt(Fs), _IL(expr, x), sp.latex(Fs), back)]
-        sol.answer, sol.answer_latex = fmt(Fs) + " + C", sp.latex(Fs) + " + C"
-        sol.verified = back
-        return sol
+        return _integral_by_cas(expr, x, limits, sol)
     sol.steps = w.steps
     ok = sp.simplify(sp.diff(F, x) - expr) == 0
     Fs = _abs_logs(F, x, expr)
@@ -207,13 +243,19 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
                           rf"\frac{{d}}{{d{sp.latex(x)}}}\left[{sp.latex(Fs)}\right]", sp.latex(sp.diff(F, x)), ok))
     if limits:
         lo, hi = limits
-        Fhi, Flo = Fs.subs(x, hi), Fs.subs(x, lo)
+        Fhi, Flo = _at(Fs, x, hi), _at(Fs, x, lo)
         val = sp.simplify(Fhi - Flo)
-        sol.steps.append(Step("evaluate_limits", f"Definite integral: evaluate at the limits, F({fmt(hi)}) − F({fmt(lo)}). (+C cancels.)",
+        if val.has(sp.nan, sp.zoo):
+            from .engine import UnsupportedProblem
+            raise UnsupportedProblem("Could not evaluate this improper integral.")
+        truth = sp.integrate(expr, (x, lo, hi))
+        agree = val == truth or not truth.has(sp.nan) and sp.simplify(val - truth) == 0
+        inf = " At ±∞, take the limit of F." if sp.oo in (hi, lo) or -sp.oo in (hi, lo) else ""
+        sol.steps.append(Step("evaluate_limits", f"Definite integral: evaluate at the limits, F({fmt(hi)}) − F({fmt(lo)}). (+C cancels.){inf}",
                               f"[{fmt(Fs)}] from {fmt(lo)} to {fmt(hi)}", f"{fmt(Fhi)} − ({fmt(Flo)}) = {fmt(val)}",
                               rf"\left[{sp.latex(Fs)}\right]_{{{sp.latex(lo)}}}^{{{sp.latex(hi)}}}", sp.latex(val),
-                              ok and sp.simplify(val - sp.integrate(expr, (x, lo, hi))) == 0,
-                              walk=limits_walk(Fs, x, lo, hi, val), title="Evaluate at the limits"))
+                              ok and agree,
+                              walk=limits_walk(Fs, x, lo, hi, val, Fhi, Flo), title="Evaluate at the limits"))
         sol.answer, sol.answer_latex = fmt(val), sp.latex(val)
         if val.is_number and not val.is_Rational:
             sol.alt_forms = [f"≈ {sp.N(val, 8)}"]

@@ -45,6 +45,7 @@ def normalize(text: str) -> str:
     text = re.sub(r"√\s*([A-Za-z0-9_.]+)", r"sqrt(\1)", text)
     text = re.sub(r"\\left|\\right", "", text)
     text = re.sub(r"\|([^|]+)\|", r"Abs(\1)", text)
+    text = re.sub(r"(?<![\w.])0([xXbBoO])", r"0*\1", text)     # Python would read 0x as a hex prefix
     return text.strip()
 
 

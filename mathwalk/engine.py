@@ -9,7 +9,7 @@ from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
 from .linear import solve_linear
 from .models import Solution, make_step, fmt, fmt_latex, decimal_mode
-from .parser import ParseError, has_decimals, parse, parse_equation
+from .parser import ParseError, has_decimals, normalize, parse, parse_equation
 from .simplify import simpler_form
 from .quadratic import solve_quadratic
 from . import advanced
@@ -153,6 +153,8 @@ def _solve(problem: str, var: str | None = None) -> Solution:
         eq = parse_equation(text)
         if sp.Symbol("i") in eq.free_symbols and eq.has(sp.exp) and eq.has(sp.pi):
             raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
+        if not (eq.lhs.free_symbols | eq.rhs.free_symbols) and var is None:
+            return _constant_equation(eq, text, problem)
         x = _pick_var(eq.lhs + eq.rhs, var)
         if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
             return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)
@@ -174,6 +176,26 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     if not expr.free_symbols:
         return solve_arithmetic(text)
     return _simplify_expression(expr, problem)
+
+
+def _constant_equation(eq, text, problem):
+    """Both sides are numbers (the unknown cancelled, as in x - x = 1, or was multiplied by 0)."""
+    left, right = normalize(text).split("=", 1)
+    typed_unknown = bool(parse(left, evaluate=False).free_symbols | parse(right, evaluate=False).free_symbols)
+    diff = eq.lhs - eq.rhs
+    equal = sp.simplify(diff) == 0
+    numerically_equal = abs(complex(sp.N(diff))) < 1e-9
+    if numerically_equal and not equal:
+        raise UnsupportedProblem("Could not decide whether the two sides are equal.")
+    after = "true" if equal else "false"
+    sol = Solution(problem=problem, type="equation")
+    sol.steps.append(make_step("compare_sides", "No unknown is left, so just compare the two sides.", eq, after,
+                               equal == numerically_equal))
+    if typed_unknown:
+        sol.answer = sol.answer_latex = "All real numbers" if equal else "No solution"
+    else:
+        sol.answer = sol.answer_latex = "True" if equal else "False"
+    return sol
 
 
 def _advanced(eq, x, problem):

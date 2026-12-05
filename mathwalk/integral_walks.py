@@ -56,9 +56,10 @@ def back_walk(Fu, u_var, uf, res) -> list:
             tex_frame(rf"{L(res)}", "Replace every u by it.")]
 
 
-def limits_walk(F, x, lo, hi, val) -> list:
+def limits_walk(F, x, lo, hi, val, Fhi=None, Flo=None) -> list:
     at = lambda p: L(F, symbol_names={x: rf"\left({L(p)}\right)"})
-    Fhi, Flo = F.subs(x, hi), F.subs(x, lo)
+    Fhi = F.subs(x, hi) if Fhi is None else Fhi
+    Flo = F.subs(x, lo) if Flo is None else Flo
     return [tex_frame(rf"\left[{L(F)}\right]_{{{L(lo)}}}^{{{L(hi)}}}", "A definite integral is the antiderivative at the top limit minus the antiderivative at the bottom limit."),
             tex_frame(rf"{new(at(hi))} - {new(par_s(at(lo)))}", f"Substitute {x} = {hi} and {x} = {lo}. (The constant C cancels, so we leave it out.)"),
             tex_frame(rf"{L(Fhi)} - {par(Flo)}", "Evaluate each part."),

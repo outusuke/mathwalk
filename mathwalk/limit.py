@@ -66,14 +66,19 @@ def _agree(r, l) -> bool:
     return bool(r == l or (r.is_finite and l.is_finite and sp.simplify(r - l) == 0))
 
 
+def _lim(f, x, a, *side):
+    v = sp.limit(f, x, a, *side)
+    return None if v.has(sp.AccumBounds) else v     # it only oscillates between bounds, e.g. sin(x) as x -> oo
+
+
 def true_limit(f, x, a, d):
     """(value or None if DNE)."""
     if d in ("+", "-"):
-        return sp.limit(f, x, a, d)
+        return _lim(f, x, a, d)
     if a in (sp.oo, -sp.oo):
-        return sp.limit(f, x, a)
-    r, l = sp.limit(f, x, a, "+"), sp.limit(f, x, a, "-")
-    return r if _agree(r, l) else None
+        return _lim(f, x, a)
+    r, l = _lim(f, x, a, "+"), _lim(f, x, a, "-")
+    return r if r is not None and l is not None and _agree(r, l) else None
 
 
 def _same_val(p, q) -> bool:
@@ -95,7 +100,18 @@ def _sub_at(f, x, a):
     return v
 
 
+class _Unsound(Exception):
+    """The worked steps reached a value that SymPy's own limit does not agree with."""
+
+
 def solve_limit(f, x, a, d, problem) -> Solution:
+    try:
+        return _solve_limit_steps(f, x, a, d, problem)
+    except _Unsound:
+        return _solve_limit_steps(f, x, a, d, problem, cas_only=True)
+
+
+def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
     sol = Solution(problem=problem, type="limit")
     truth = true_limit(f, x, a, d)
     steps = sol.steps
@@ -111,6 +127,8 @@ def solve_limit(f, x, a, d, problem) -> Solution:
         sol.answer_latex = "\\text{does not exist}" if val is None else fmt_latex(val)
         same = (truth is None and val is None) or (truth is not None and val is not None and sp.simplify(val - truth) == 0) \
             or (truth == val)
+        if not same:
+            raise _Unsound
         sol.verified = bool(same) and all(s.verified for s in steps)
         try:
             sol.alt_walks = [{"title": "Table of values", "frames": W.table_frames(f, x, a, d, val)}]
@@ -120,6 +138,16 @@ def solve_limit(f, x, a, d, problem) -> Solution:
 
     at_inf = a in (sp.oo, -sp.oo)
     cur = f
+
+    def cas_fallback():
+        sol.detailed = False
+        push("solve_with_cas", "No detailed steps available for this limit type yet; solved by computer algebra.",
+             cur, _val(truth), "\\text{does not exist}" if truth is None else fmt_latex(truth),
+             check=V.sampled(V.limit_agrees(cur, x, a, d, truth)))
+        return finish(truth)
+
+    if cas_only:
+        return cas_fallback()
     # 1) direct substitution --------------------------------------------------
     v = _sub_at(cur, x, a) if not at_inf else None
     if v is not None and v.is_finite and truth is not None and sp.simplify(v - truth) == 0:
@@ -257,8 +285,4 @@ def solve_limit(f, x, a, d, problem) -> Solution:
             return finish(val)
 
     # 6) fallback ---------------------------------------------------------------
-    sol.detailed = False
-    push("solve_with_cas", "No detailed steps available for this limit type yet; solved by computer algebra.",
-         cur, _val(truth), "\\text{does not exist}" if truth is None else fmt_latex(truth),
-         check=V.sampled(V.limit_agrees(cur, x, a, d, truth)))
-    return finish(truth)
+    return cas_fallback()

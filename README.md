@@ -111,6 +111,12 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - Other inequalities use SymPy. If SymPy can't solve one, or a sample point contradicts its answer, the problem raises `UnsupportedProblem`.
 - Inequalities with `ln` or `sqrt` get a `domain` step. The domain edges come from SymPy's `continuous_domain`. Each piece between them and each edge is checked by exact evaluation at one point, and the sign table assumes the expression keeps one sign between zeros and edges. The answer must also equal SymPy's solution set.
 - Fraction bars need a common denominator of 12 or less.
+- Inequalities and systems with `|...|`: the line is cut where each inside changes sign, each piece is solved without bars, and the answers that don't fit their piece are dropped. For inequalities the bars must wrap something linear in x. These answers are `"sampled"`, because the pieces' solution lists are not proved complete.
+- Exponential equations that are quadratic in a power (`4^x - 3*2^x + 2 = 0`) use `u = 2^x`, keep only `u > 0`, and are proved. Unrelated bases (`2^x + 3^x = 5`) are refused.
+- Linear systems with free letters, or with no solution, are proved from the rank of the equations. Systems with `|...|` are the exception above.
+- A denominator that cancels while parsing (`x/x`, `(x+4)/(x+4)`) still keeps its zero out of the domain, and the answer says so. A simplified answer that exists on more x than the original says where the original is defined.
+- Simplification assumes real x, so `ln(e^x)` is `x` and `sqrt(x^2)` is `Abs(x)`. Odd roots of negative numbers are real: `(-8)^(1/3)` is `-2`.
+- Undefined input (`1/0`, `ln(0)`, `tan(pi/2)`) and `≠` are refused. Euler's number is written `e` in plain-text answers.
 
 ## License
 

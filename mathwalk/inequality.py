@@ -292,7 +292,7 @@ def _solve_abs_cases(l, op, r, x, problem):
                                _rel(l, op, r), ", ".join(f"{x} = {fmt(c)}" for c in cuts),
                                all(any(sp.simplify(b.args[0].subs(x, c)) == 0 for b in bars) for c in cuts)))
     edges = [-sp.oo] + cuts + [sp.oo]
-    pieces, notes, ok = [], [], True
+    pieces, notes, ok, lines = [], [], True, []
     for lo, hi in zip(edges, edges[1:]):
         t = hi - 1 if lo == -sp.oo else lo + 1 if hi == sp.oo else (lo + hi) / 2
         seg = sp.Interval(lo, hi)
@@ -304,12 +304,13 @@ def _solve_abs_cases(l, op, r, x, problem):
         for probe in (t, t + (hi - t) / 3 if hi != sp.oo else t + 2):
             ok = ok and sp.simplify((l - r).subs(x, probe) - (l2 - r2).subs(x, probe)) == 0
         pieces.append(part)
+        lines.append(f"{set_interval_text(seg)}: {set_ineq_text(part, x)}")
         notes.append(sub(f"On {set_interval_text(seg)}: {_rel(sp.expand(l2), op, sp.expand(r2))} gives "
                          f"{set_ineq_text(part, x)}"))
     sol.steps.append(make_step("abs_cases", "On each piece the bars can be dropped (flip the sign of an inside that is negative), then solve.",
-                               ", ".join(f"{x} = {fmt(c)}" for c in cuts), "one answer per piece", ok, substeps=notes))
+                               ", ".join(f"{x} = {fmt(c)}" for c in cuts), "   ;   ".join(lines), ok, substeps=notes))
     result = sp.Union(*pieces)
-    sol.steps.append(make_step("combine_pieces", "Combine the pieces.", "one answer per piece", set_ineq_text(result, x),
+    sol.steps.append(make_step("combine_pieces", "Combine the pieces.", "   ;   ".join(lines), set_ineq_text(result, x),
                                check=V.sampled(V.ineq_agrees(_OPS[op], l, r, x, result))))
     return _finish(sol, result, x)
 

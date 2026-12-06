@@ -21,3 +21,11 @@ def test_the_case_split_is_shown_and_not_overclaimed():
 
 def test_decimals_work_too():
     assert solve("abs(x-2)-abs(x+1)>0.5").answer == "x < 0.25"
+
+
+def test_steps_show_the_real_pieces_not_a_placeholder():
+    s = solve("abs(x+3)+abs(x-3)>6")
+    cases = s.steps[1]
+    assert cases.after == "(-∞, -3]: x < -3   ;   [-3, 3]: No solution   ;   [3, ∞): x > 3"
+    assert s.steps[2].before == cases.after
+    assert all("one answer per piece" not in st.after + st.before for st in s.steps)

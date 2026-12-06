@@ -68,3 +68,16 @@ def test_other_letters_or_abs_are_declined_by_the_numeric_solver():
     a = sp.Symbol("a")
     assert numeric.solve_numeric(sp.Eq(x * sp.exp(x), a), x, "p") is None
     assert numeric.solve_numeric(sp.Eq(sp.Abs(x) * sp.exp(x), 1), x, "p") is None
+
+
+def test_a_long_list_of_roots_is_cut_to_the_ten_closest_to_zero_and_says_so():
+    s = solve("tan(x)=x")
+    assert len(s.answer.split("   or   ")) == numeric.MOST
+    assert any("more solutions" in a for a in s.alt_forms)
+    assert s.check == "sampled"
+    assert "x = 0" in s.answer and "4.493409458" in s.answer
+
+
+def test_an_implicit_polynomial_root_also_gets_a_decimal():
+    s = solve("x^5-x-1=0")
+    assert any(a.startswith("In decimals: x ≈ 1.167303978") for a in s.alt_forms)

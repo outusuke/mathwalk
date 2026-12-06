@@ -13,6 +13,7 @@ from . import verify as V
 LIMIT = 50          # roots are searched for between -LIMIT and LIMIT
 GRID = 4000
 DIGITS = 10
+MOST = 10           # a longer list is cut to the roots closest to zero
 
 
 def _float_fn(f, x):
@@ -125,9 +126,12 @@ def solve_numeric(eq, x, problem):
         return None
     if not roots:
         return None
+    cut = len(roots) > MOST
+    if cut:
+        roots = sorted(roots, key=lambda r: abs(r[2]))[:MOST]
     roots.sort(key=lambda r: r[2])
     brackets = all(_bracketed(f, x, r[0], r[1]) for r in roots)
-    proven = brackets and mono and whole_line and len(roots) == 1
+    proven = not cut and brackets and mono and whole_line and len(roots) == 1
 
     sol = Solution(problem=problem, type="equation_numeric", detailed=True)
     sol.steps.append(make_step("move_to_one_side", "Move everything to one side.", eq,
@@ -148,6 +152,8 @@ def solve_numeric(eq, x, problem):
     sol.answer = txt
     sol.answer_latex = r" \quad\text{or}\quad ".join(l for _, l in shown)
     sol.verified = proven
+    if cut:
+        sol.alt_forms.append(f"There are more solutions. Only the {MOST} closest to zero are shown.")
     if not proven:
         sol.check = V.sampled(brackets)
         sol.alt_forms.append(f"Searched between {-LIMIT} and {LIMIT} only. Places where the expression touches zero without crossing it are not found.")

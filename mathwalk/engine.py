@@ -365,6 +365,8 @@ def _generic_equation(eq, x, problem) -> Solution:
         sol.answer = sol.answer_latex = shown
     else:
         sol.answer, sol.answer_latex = fmt(result), sp.latex(result)
+    if isinstance(result, sp.FiniteSet) and result.has(sp.CRootOf):
+        sol.alt_forms.append("In decimals: " + "   or   ".join(f"{fmt(x)} ≈ {sp.N(r, 10)}" for r in sorted(result, key=lambda r: float(sp.N(r)))))
     if _has_complex_roots(eq, x):
         sol.alt_forms.append("Real solutions only. This polynomial also has complex (non-real) roots.")
     return sol

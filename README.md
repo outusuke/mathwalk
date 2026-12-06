@@ -38,6 +38,7 @@ From the command line:
 ```bash
 python -m mathwalk "d/dx x^2*sin(x)" --json
 python -m mathwalk "288/11" --walk     # every walkthrough page as text
+python -m mathwalk "x^2+y^2=1, y=x^3" --timeout 5   # stop after 5 seconds (default 30, 0 = no limit)
 ```
 
 From Python:

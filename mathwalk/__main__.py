@@ -1,4 +1,5 @@
 import argparse
+import signal
 import sys
 
 from . import solve, UnsupportedProblem, ParseError
@@ -10,13 +11,24 @@ def main() -> int:
     ap.add_argument("--var", help="variable to solve/differentiate for")
     ap.add_argument("--walk", action="store_true", help="also print every 'Show how' page as text")
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
+    ap.add_argument("--timeout", type=float, default=30, metavar="SECONDS", help="give up after this long (0 means no limit)")
     args = ap.parse_args()
+    if args.timeout > 0 and hasattr(signal, "setitimer"):
+        def give_up(*_):
+            raise TimeoutError
+        signal.signal(signal.SIGALRM, give_up)
+        signal.setitimer(signal.ITIMER_REAL, args.timeout)
     try:
         sol = solve(args.problem, var=args.var)
+    except TimeoutError:
+        print(f"error: This took longer than {args.timeout:g}s, so it was stopped. Try a simpler problem.", file=sys.stderr)
+        return 2
     except (UnsupportedProblem, ParseError) as exc:
         print(f"error: {exc}" + (" Use --var, e.g. --var " + exc.variables[0] + "." if getattr(exc, "variables", None) else ""),
               file=sys.stderr)
         return 2
+    if hasattr(signal, "setitimer"):
+        signal.setitimer(signal.ITIMER_REAL, 0)
     print(sol.to_json(indent=2) if args.json else sol.pretty())
     if args.walk and not args.json:
         from .walkthrough import ascii_frame

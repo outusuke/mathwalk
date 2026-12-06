@@ -276,7 +276,7 @@ def _substeps(node, value):
         return _division(int(args[0]), int(args[1].base))
     if node.is_Mul and len(args) == 2 and all(a.is_Integer for a in args):
         return _multiplication(int(args[0]), int(args[1]))
-    if node.is_Pow and args[0].is_Integer and args[1].is_Integer and 2 <= args[1] <= 6:
+    if node.is_Pow and args[0].is_Integer and args[1].is_Integer and 2 <= args[1] <= 12:
         return _power(int(args[0]), int(args[1]))
     if node.func == sp.factorial and args[0].is_Integer and 3 <= args[0] <= 10:
         return _factorial(int(args[0]))
@@ -448,8 +448,13 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
         if not hit:
             break
         path, node = hit
+        rest = ()
+        if node.is_Mul and not _DEC.get():
+            sa = _signed_args(node)
+            if len(sa) >= 3 and all(a.is_Integer for a in sa):
+                node, rest = sp.Mul(sa[0], sa[1], evaluate=False), sa[2:]      # 2*3*4: multiply two at a time
         value = node.doit()
-        nxt = _norm(_replace(cur, path, value))
+        nxt = _norm(_replace(cur, path, sp.Mul(value, *rest, evaluate=False) if rest else value))
         rule, label = _RULE_NAMES.get(node.func, ("evaluate", "Evaluate"))
         if node.is_Mul and any(a.is_Pow and a.exp == -1 for a in node.args):
             sa = _signed_args(node)

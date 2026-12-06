@@ -40,6 +40,41 @@ def _eq(l, r):
     return sp.Eq(l, r, evaluate=False)
 
 
+def _solve_abs_system(eqs, syms, bars, problem) -> Solution:
+    """|a| = a or -a: solve the system for each sign choice and keep the answers that fit the sign they assumed."""
+    from itertools import product
+    sol = Solution(problem=problem, type="system_abs_cases", detailed=False)
+    found, notes = [], []
+    for signs in product((1, -1), repeat=len(bars)):
+        swap = {b: sg * b.args[0] for b, sg in zip(bars, signs)}
+        case = [sp.Eq(e.lhs.xreplace(swap), e.rhs.xreplace(swap), evaluate=False) for e in eqs]
+        label = ", ".join(f"{fmt(b.args[0])} {'>=' if sg == 1 else '<'} 0" for b, sg in zip(bars, signs))
+        try:
+            res = sp.solve([c.lhs - c.rhs for c in case], syms, dict=True)
+        except (NotImplementedError, sp.PolynomialError, ValueError) as exc:
+            raise NotImplementedError from exc      # engine turns this into "beyond what the solver can do yet"
+        for d in res:
+            if set(d) != set(syms) or not all(v.is_real for v in d.values()):
+                if set(d) != set(syms):
+                    raise NotImplementedError
+                continue
+            fits = all((sg * b.args[0]).subs(d).is_nonnegative if sg == 1 else (b.args[0]).subs(d).is_negative
+                       for b, sg in zip(bars, signs))
+            notes.append(sub(f"If {label}: " + ", ".join(f"{fmt(k)} = {fmt(v)}" for k, v in d.items()) + (" (fits)" if fits else " (does not fit, so it is dropped)")))
+            if fits and d not in found:
+                found.append(d)
+    found.sort(key=lambda d: [float(sp.N(d[v])) for v in syms])
+    txt = "   or   ".join(", ".join(f"{fmt(k)} = {fmt(d[k])}" for k in syms) for d in found) or "No solution"
+    sat = all(sp.simplify((e.lhs - e.rhs).subs(d)) == 0 for d in found for e in eqs)
+    st = _step("abs_cases", "Replace each |...| by the inside or its negative (one case per sign), solve each case, "
+               "and keep only the answers that fit their case.", eqs, txt, False, substeps=notes)
+    st.check = V.sampled(sat)
+    sol.steps.append(st)
+    sol.answer = sol.answer_latex = txt
+    sol.verified = False
+    return sol
+
+
 def solve_system(texts, problem, var_hint=None) -> Solution:
     eqs = [parse_equation(t) for t in texts]
     syms = sorted(set().union(*[e.free_symbols for e in eqs]), key=lambda s: s.name)
@@ -50,6 +85,9 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
     except sp.PolynomialError:
         linear = False
     if not linear:
+        bars = sorted(set().union(*[(e.lhs - e.rhs).atoms(sp.Abs) for e in eqs]), key=fmt)
+        if bars:
+            return _solve_abs_system(eqs, syms, bars, problem)
         res = sp.solve([e.lhs - e.rhs for e in eqs], syms, dict=True)
         sol.type, sol.detailed = "system_generic", False
         txt = "   or   ".join(", ".join(f"{fmt(k)} = {fmt(v)}" for k, v in d.items()) for d in res) or "No solution"

@@ -324,3 +324,59 @@ def test_example_buttons_are_big_enough_to_tap(browser, base):
     heights = pg.evaluate("[...document.querySelectorAll('#ex button, #keys button')].map(b => b.getBoundingClientRect().height)")
     assert min(heights) >= 36
     ctx.close()
+
+
+# ---- live preview -----------------------------------------------------------------------------------
+def preview_tex(pg):
+    pg.wait_for_timeout(300)
+    loc = pg.locator("#live annotation")
+    return loc.first.text_content() if loc.count() else ""
+
+
+@pytest.mark.parametrize("typed, tex", [
+    ("x^2/3+sqrt(x)=1", r"\frac{x^{2}}{3}+\sqrt{x}=1"),
+    ("(x+1)/(x-2)=3", r"\frac{x+1}{x-2}=3"),
+    ("|x-2|=5", r"\left|x-2\right|=5"),
+    ("x<=pi/2", r"x\le \frac{\pi}{2}"),
+    ("2^3^2", "2^{3^{2}}"),
+    ("d/dx x^2*sin(x)", r"\frac{d}{dx}\,x^{2}\cdot \sin\left(x\right)"),
+    ("lim x->0 sin(x)/x", r"\lim_{x\to 0}\,\frac{\sin\left(x\right)}{x}"),
+    ("integrate 1/(x^2+1) from 0 to 1", r"\int_{0}^{1}\,\frac{1}{x^{2}+1}"),
+])
+def test_what_is_typed_is_typeset_below_the_box(page, typed, tex):
+    page.goto(page.base)
+    page.fill("#q", typed)
+    assert preview_tex(page) == tex
+
+
+def test_the_preview_follows_edits_and_clears_when_the_box_is_emptied(page):
+    page.goto(page.base)
+    page.fill("#q", "x^2=4")
+    assert preview_tex(page) == "x^{2}=4"
+    page.fill("#q", "x^3=4")
+    assert preview_tex(page) == "x^{3}=4"
+    page.fill("#q", "")
+    assert preview_tex(page) == ""
+
+
+@pytest.mark.parametrize("typed", ["(x+1", "x^", "sqrt(", "))", "1/", "@@", "x≠2"])
+def test_half_typed_or_odd_input_never_breaks_the_page(page, typed):
+    page.goto(page.base)
+    page.fill("#q", typed)
+    page.wait_for_timeout(300)
+    assert page.errors == []
+    assert page.locator("#go").is_enabled()
+
+
+def test_the_preview_is_hidden_from_screen_readers_and_is_shown_for_a_link(page):
+    page.goto(page.base + "#q=x%5E2%3D4")
+    page.wait_for_selector(".step")
+    assert page.get_attribute("#live", "aria-hidden") == "true"
+    assert preview_tex(page) == "x^{2}=4"
+
+
+def test_a_long_expression_scrolls_inside_the_preview_instead_of_widening_the_page(page):
+    page.goto(page.base)
+    page.fill("#q", "+".join(f"{n}x^{n}" for n in range(2, 30)) + "=0")
+    page.wait_for_timeout(300)
+    assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")

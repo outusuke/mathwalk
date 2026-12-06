@@ -21,6 +21,7 @@ button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:v
 .keys{display:none;gap:6px;margin:10px 0 0;overflow-x:auto}
 .keys button{flex:1 0 auto;min-width:44px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:1.1rem}
 @media (pointer:coarse){.keys{display:flex}.ex button{padding:9px 12px;font-size:.9rem}}
+.live{margin:10px 2px 0;min-height:1.9em;overflow-x:auto;overflow-y:hidden;color:var(--text);font-size:1.15rem}
 .share{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
 .step .n{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
@@ -120,6 +121,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
     <input id="q" aria-label="Problem to solve" placeholder="e.g. 2x+3=11, x^2-5x+6=0, d/dx x^2*sin(x)" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="go">Solve</button>
   </div>
+  <div class="live" id="live" aria-hidden="true"></div>
   <div class="keys" id="keys" role="group" aria-label="Math symbols"></div>
   <div class="ex" id="ex"></div>
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
@@ -163,6 +165,59 @@ function tex(el, s){            // render LaTeX if KaTeX loaded, else plain text
   try { window.katex ? katex.render(s, el, {throwOnError:false, strict:false, trust: c => c.command === "\\htmlClass"}) : (el.textContent = s); }
   catch(e){ el.textContent = s; }
 }
+// typeset what the box says while it is typed, so a misread like x^2/3 can be spotted before solving
+const FN = {sin:1,cos:1,tan:1,cot:1,sec:1,csc:1,sinh:1,cosh:1,tanh:1,ln:1,log:1,exp:1,asin:"arcsin",acos:"arccos",atan:"arctan",arcsin:1,arccos:1,arctan:1};
+function toTex(src){
+  let s = src.trim().replace(/≤/g,"<=").replace(/≥/g,">=").replace(/π/g,"pi").replace(/[·×]/g,"*").replace(/−/g,"-").replace(/√/g,"sqrt");
+  if(!s) return "";
+  let pre = "", m;
+  if((m = /^d\/d([a-z])\s*(.*)$/i.exec(s))){ pre = "\\frac{d}{d" + m[1] + "}\\,"; s = m[2]; }
+  else if((m = /^integrate\s+(.*?)(?:\s+from\s+(.+?)\s+to\s+(.+))?$/i.exec(s))){
+    pre = "\\int" + (m[2] ? "_{" + toTex(m[2]) + "}^{" + toTex(m[3]) + "}" : "") + "\\,"; s = m[1];
+  } else if((m = /^lim(?:it)?\s+([a-z])\s*(?:->|→)\s*(\S+)\s+(.*)$/i.exec(s))){ pre = "\\lim_{" + m[1] + "\\to " + toTex(m[2]) + "}\\,"; s = m[3]; }
+  const T = s.match(/\d+(?:\.\d+)?|\.\d+|[A-Za-z]+|<=|>=|->|[^\s]/g) || [];
+  let i = 0;
+  const peek = () => T[i], eat = () => T[i++];
+  function atom(){
+    const t = eat();
+    if(t === undefined) return "";
+    if(/^[\d.]/.test(t)) return t;
+    if(t === "("){ const r = seq(")"); if(peek() === ")") eat(); return "\\left(" + r + "\\right)"; }
+    if(t === "|"){ const r = seq("|"); if(peek() === "|") eat(); return "\\left|" + r + "\\right|"; }
+    if(t === "sqrt"){ return "\\sqrt{" + group() + "}"; }
+    if(t === "abs" && peek() === "("){ eat(); const r = seq(")"); if(peek() === ")") eat(); return "\\left|" + r + "\\right|"; }
+    if(t === "pi") return "\\pi";
+    if(t === "oo") return "\\infty";
+    if(t === "->") return "\\to ";
+    if(t === "<=") return "\\le ";
+    if(t === ">=") return "\\ge ";
+    if(t === "*") return "\\cdot ";
+    if(t === "," || t === ";") return "\\;" + t + "\\; ";
+    if(FN[t]){ const name = FN[t] === 1 ? t : FN[t];
+      if(peek() === "^"){ eat(); const e = signed(); return "\\" + name + "^{" + e + "}" + (peek() === "(" ? atom() : ""); }
+      return "\\" + name + (peek() === "(" ? atom() : " "); }
+    if(/^[A-Za-z]+$/.test(t)) return t.length === 1 ? t : t.split("").join("");     // xy is x·y
+    return /^[+\-=<>]$/.test(t) ? t : /^[)\]]$/.test(t) ? "" : t;
+  }
+  function group(){ return peek() === "(" ? (eat(), (r => (peek() === ")" && eat(), r))(seq(")"))) : atom(); }
+  function signed(){ if(peek() === "-"){ eat(); return "-" + power(); } if(peek() === "+") eat(); return power(); }
+  function power(){ let b = postfix(); return b; }
+  function postfix(){ let a = atom(); while(peek() === "!"){ eat(); a += "!"; } if(peek() === "^"){ eat(); a += "^{" + signed() + "}"; } return a; }
+  function factor(){ let a = postfix(); while(peek() === "/"){ eat(); a = "\\frac{" + strip(a) + "}{" + strip(postfix()) + "}"; } return a; }
+  const strip = x => x.replace(/^\\left\((.*)\\right\)$/s, "$1");
+  function seq(close){ let out = ""; while(i < T.length && peek() !== close){ out += factor() + (/^[A-Za-z]$/.test(T[i-1] || "") && false ? " " : ""); } return out; }
+  const body = seq(null);
+  return pre + body.replace(/\*/g, "\\cdot ");
+}
+let liveTimer = 0;
+function drawLive(){
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => { const el = $("live"), v = $("q").value;
+    if(!v.trim()){ el.textContent = ""; return; }
+    let t = ""; try{ t = /[^\w\s+\-*\/^().,;|=<>!≤≥π√·×−→]/.test(v) ? "" : toTex(v); }catch(_){ t = ""; }
+    if(t && window.katex) tex(el, t); else el.textContent = ""; }, 120);
+}
+$("q").addEventListener("input", drawLive);
 function card(cls){ const d = document.createElement("div"); d.className = "card " + (cls||""); return d; }
 
 
@@ -438,7 +493,7 @@ async function solve(varName){
   }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
 }
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
-fromHash();
+fromHash(); drawLive();
 $("go").onclick = () => solve(); $("q").addEventListener("keydown", e => e.key === "Enter" && solve());
 </script>
 </body>

@@ -23,6 +23,8 @@ _FUNC_DERIV = {
     sp.atan: lambda u: 1 / (1 + u**2),
     sp.sinh: lambda u: sp.cosh(u),
     sp.cosh: lambda u: sp.sinh(u),
+    sp.Abs: lambda u: sp.sign(u),
+    sp.sign: lambda u: sp.S.Zero,
 }
 
 # Why each standard derivative is what it is (short, true statements).
@@ -37,6 +39,8 @@ _FUNC_WHY = {
     "atan": "Standard derivative of the inverse tangent: 1/(1 + x²).",
     "sinh": "Standard derivative: the slope of sinh is cosh.",
     "cosh": "Standard derivative: the slope of cosh is sinh.",
+    "sign": "sign(x) is constant (1 or -1) on each side of 0, so its slope is 0 everywhere except at the jump at x = 0.",
+    "Abs": "|x| has slope 1 for x > 0 and -1 for x < 0, which is sign(x); at x = 0 there is a corner and no derivative.",
 }
 
 
@@ -152,9 +156,14 @@ def solve_derivative(expr, x: sp.Symbol, problem: str, order: int = 1) -> Soluti
     return sol
 
 
+def _no_delta(e):
+    return e.replace(sp.DiracDelta, lambda *a: sp.S.Zero)
+
+
 def _derivative_once(expr, x: sp.Symbol, problem: str):
     """-> (Solution, the simplified derivative as an expression)"""
-    truth = sp.diff(expr, x)
+    xr = sp.Dummy("x", real=True)     # a plain symbol would make SymPy differentiate Abs through re() and im()
+    truth = _no_delta(sp.diff(expr.subs(x, xr), xr))   # corners only matter at a single point
     sol = Solution(problem=problem, type="derivative")
     cur = sp.Derivative(expr, x)
     for _ in range(100):
@@ -164,13 +173,13 @@ def _derivative_once(expr, x: sp.Symbol, problem: str):
         node = nodes[0]
         rule, why, new, how = _rewrite(node.expr, x)
         nxt = cur.xreplace({node: new})
-        sol.steps.append(make_step(rule, why, cur, nxt, same_expr(nxt.doit(), truth), substeps=how))
+        sol.steps.append(make_step(rule, why, cur, nxt, same_expr(_no_delta(nxt.xreplace({x: xr}).doit()), truth), substeps=how))
         cur = nxt
     simp = simpler_form(cur)          # only show a simplify step if it is really shorter
     if simp is not None:
-        sol.steps.append(make_step("simplify", "Simplify the result.", cur, simp, same_expr(simp, truth),
+        sol.steps.append(make_step("simplify", "Simplify the result.", cur, simp, same_expr(simp.xreplace({x: xr}), truth),
                                    substeps=[sub("Combine like terms / cancel common factors until the expression is shorter.")]))
         cur = simp
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
-    sol.verified = all(s.verified for s in sol.steps) and same_expr(cur, truth)
+    sol.verified = all(s.verified for s in sol.steps) and same_expr(cur.xreplace({x: xr}), truth)
     return sol, cur

@@ -10,7 +10,7 @@ from .derivative import MAX_ORDER, solve_derivative
 from .linear import solve_linear
 from .models import Solution, make_step, fmt, fmt_latex, decimal_mode
 from .parser import ParseError, has_decimals, normalize, parse, parse_equation
-from .simplify import simpler_form
+from .simplify import simpler_form, same_expr_real
 from .quadratic import solve_quadratic
 from . import advanced
 from .integral import INT_RE, parse_integral, solve_integral
@@ -376,14 +376,14 @@ def _simplify_expression(expr, problem) -> Solution:
     cur = expr
     nxt = sp.expand(cur)
     if nxt != cur:
-        sol.steps.append(make_step("expand", "Expand brackets and multiply out.", cur, nxt, same_expr(cur, nxt)))
+        sol.steps.append(make_step("expand", "Expand brackets and multiply out.", cur, nxt, same_expr_real(cur, nxt)))
         cur = nxt
-    final = simpler_form(cur)
+    final = simpler_form(cur, real=True)
     if final is not None:
-        sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr(cur, final)))
+        sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr_real(cur, final)))
         cur = final
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
-    sol.verified = all(s.verified for s in sol.steps) and same_expr(expr, cur)   # with no steps this is the only check
+    sol.verified = all(s.verified for s in sol.steps) and same_expr_real(expr, cur)   # with no steps this is the only check
     den = sp.fraction(sp.together(expr))[1]
     if den.free_symbols and sp.fraction(sp.together(cur))[1] != den and not cur.has(sp.tan, sp.cot, sp.sec, sp.csc):
         sol.alt_forms.append(f"Equal wherever the original is defined: it is undefined where {fmt(den)} = 0.")

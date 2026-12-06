@@ -183,7 +183,7 @@ def test_trig_answer_that_fails_its_range_test_is_none(monkeypatch):
 def test_answer_with_no_steps_is_checked(monkeypatch):
     s = solve("x+x")
     assert s.steps == [] and s.answer == "2*x" and s.check == "exact"
-    monkeypatch.setattr(eng, "same_expr", lambda a, b: False)
+    monkeypatch.setattr(eng, "same_expr_real", lambda a, b: False)
     s = solve("x+x")
     assert not s.verified and s.check == "none"
 

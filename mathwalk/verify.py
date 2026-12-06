@@ -161,6 +161,72 @@ def system_complete(exprs, syms, sols):
         return False, None
 
 
+def system_scan(exprs, syms, sols, span=12, grid=9):
+    """Newton searches for real solutions of exprs = 0 in two unknowns from a grid of starting points.
+    Returns the number of searches, or None if the scan cannot be set up or finds a root that sols lacks."""
+    import cmath
+    import math
+    if len(syms) != 2:
+        return None
+    try:
+        f = sp.lambdify(syms, list(exprs), "cmath")
+    except SOFT_ERRORS:
+        return None
+
+    def res(p):
+        return [complex(v) for v in f(*p)]
+
+    def newton(p):
+        for _ in range(80):
+            r = res(p)
+            h = 1e-7 * max(1.0, abs(p[0]), abs(p[1]))
+            J = []
+            for k in range(2):
+                q1, q2 = list(p), list(p)
+                q1[k] += h
+                q2[k] -= h
+                J.append([(a - b) / (2 * h) for a, b in zip(res(q1), res(q2))])
+            a11 = sum(J[0][i].conjugate() * J[0][i] for i in range(len(r))).real
+            a12 = sum(J[0][i].conjugate() * J[1][i] for i in range(len(r))).real
+            a22 = sum(J[1][i].conjugate() * J[1][i] for i in range(len(r))).real
+            g1 = sum(J[0][i].conjugate() * r[i] for i in range(len(r))).real
+            g2 = sum(J[1][i].conjugate() * r[i] for i in range(len(r))).real
+            det = a11 * a22 - a12 * a12
+            if abs(det) < 1e-300:
+                return None
+            d1, d2 = (a22 * g1 - a12 * g2) / det, (a11 * g2 - a12 * g1) / det
+            p = [p[0] - d1, p[1] - d2]
+            if abs(p[0]) > 1e6 or abs(p[1]) > 1e6:
+                return None
+            if abs(d1) + abs(d2) < 1e-13 * (1 + abs(p[0]) + abs(p[1])):
+                break
+        r = res(p)
+        return p if max(abs(v) for v in r) < 1e-9 else None
+
+    known = []
+    try:
+        for d in sols:
+            vals = [complex(sp.N(d[v])) for v in syms]
+            if all(abs(v.imag) < 1e-12 for v in vals):
+                known.append([v.real for v in vals])
+    except SOFT_ERRORS:
+        return None
+    steps = [span * (2 * i / (grid - 1) - 1) + 0.137 for i in range(grid)]
+    runs = 0
+    for a in steps:
+        for b in steps:
+            runs += 1
+            try:
+                root = newton([a, b])
+            except (ArithmeticError, ValueError, OverflowError, TypeError):
+                continue
+            if root is None:
+                continue
+            if not any(math.hypot(root[0] - k[0], root[1] - k[1]) < 1e-6 * (1 + abs(k[0]) + abs(k[1])) for k in known):
+                return None
+    return runs
+
+
 def balanced(before, after, op, k) -> bool:
     """after is before with `op` k (+, -, * or /) applied to both sides, by exact algebra."""
     f = {"+": lambda e: e + k, "-": lambda e: e - k, "*": lambda e: e * k, "/": lambda e: e / k}[op]

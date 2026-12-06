@@ -66,6 +66,7 @@ def test_a_system_that_cannot_be_counted_is_not_exact():
 
 def test_unproved_completeness_lowers_the_solution(monkeypatch):
     monkeypatch.setattr(V, "system_complete", lambda *a: (False, None))
+    monkeypatch.setattr(V, "system_scan", lambda *a: None)
     s = solve("x*y=6, x+y=5")
     assert not s.verified and s.check == "none" and s.steps[0].verified
 

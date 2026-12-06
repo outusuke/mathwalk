@@ -387,4 +387,43 @@ def _simplify_expression(expr, problem) -> Solution:
     den = sp.fraction(sp.together(expr))[1]
     if den.free_symbols and sp.fraction(sp.together(cur))[1] != den and not cur.has(sp.tan, sp.cot, sp.sec, sp.csc):
         sol.alt_forms.append(f"Equal wherever the original is defined: it is undefined where {fmt(den)} = 0.")
+    elif len(expr.free_symbols) == 1:
+        try:
+            typed = parse(problem, evaluate=False)    # parsing already turned e^(ln x) into x and lost its domain
+        except (ParseError, ValueError):
+            typed = expr
+        note = _narrower_domain(typed, cur) if typed.has(sp.log, sp.Pow, sp.exp) else None
+        if note:
+            sol.alt_forms.append(note)
     return sol
+
+
+def _real_domain(e, x):
+    """Where every log argument is > 0 and every even root has an argument >= 0 (None if SymPy can't say)."""
+    dom = sp.S.Reals
+    for t in e.atoms(sp.log, sp.Pow):
+        if isinstance(t, sp.log):
+            cond = sp.Gt(t.args[0], 0)
+        elif t.exp.is_Rational and t.exp.q % 2 == 0 and t.base.has(x):
+            cond = sp.Ge(t.base, 0)
+        else:
+            continue
+        if not cond.has(x):
+            continue
+        part = sp.solveset(cond, x, sp.S.Reals)
+        if isinstance(part, sp.ConditionSet):
+            return None
+        dom = dom & part
+    return dom
+
+
+def _narrower_domain(orig, result):
+    """A note when the original (e^(ln x), sqrt(x)^2) exists on fewer real x than its simplified form."""
+    x = next(iter(orig.free_symbols))
+    try:
+        d0, d1 = _real_domain(orig, x), _real_domain(result, x)
+    except SOFT_ERRORS:
+        return None
+    if d0 is None or d1 is None or d0 == d1 or d0 == sp.S.Reals or not d0.is_subset(d1):
+        return None
+    return f"Equal wherever the original is defined, which is only {set_ineq_text(d0, x)}."

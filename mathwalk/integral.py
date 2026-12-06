@@ -185,6 +185,19 @@ def _numeric_integral_agrees(expr, x, lo, hi, val) -> bool:
         return False
 
 
+def _piecewise_antiderivative_agrees(F, expr, x) -> bool:
+    """Sampled: F' matches the integrand on both sides of every break, and F is continuous across each break."""
+    try:
+        cuts = sorted({float(sp.N(r.rhs)) for _, c in F.args for r in c.atoms(sp.Rel) if r.rhs.is_number})
+        pts = [sp.Rational(k, 4) for k in range(-40, 41) if k % 4] + [sp.Float(c + d) for c in cuts for d in (-0.37, 0.37)]
+        dF = sp.diff(F, x)
+        if any(abs(complex(sp.N(dF.subs(x, q) - expr.subs(x, q)))) > 1e-9 for q in pts):
+            return False
+        return all(abs(complex(sp.N(F.subs(x, c - 1e-9) - F.subs(x, c + 1e-9)))) < 1e-6 for c in cuts)
+    except SOFT_ERRORS:
+        return False
+
+
 def _integral_by_cas(expr, x, limits, sol) -> Solution:
     """No rule tree for this integrand: let SymPy do it. A real x lets it handle things like Abs(x)."""
     from .engine import UnsupportedProblem
@@ -209,7 +222,9 @@ def _integral_by_cas(expr, x, limits, sol) -> Solution:
             raise UnsupportedProblem("Could not find an antiderivative for this.")
         F, back = Fr.subs(xr, x), sp.simplify(sp.diff(Fr, xr) - er) == 0
     Fs = _abs_logs(F, x, expr)
-    sol.steps = [Step("solve_with_cas", why, _I(expr, x), fmt(Fs), _IL(expr, x), sp.latex(Fs), back)]
+    sampled = isinstance(Fs, sp.Piecewise) and _piecewise_antiderivative_agrees(Fs, expr, x)
+    sol.steps = [Step("solve_with_cas", why, _I(expr, x), fmt(Fs), _IL(expr, x), sp.latex(Fs), back,
+                      check=V.sampled(sampled))]
     sol.answer, sol.answer_latex = fmt(Fs) + " + C", sp.latex(Fs) + " + C"
     sol.verified = back
     return sol

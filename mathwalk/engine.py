@@ -159,7 +159,7 @@ def _solve(problem: str, var: str | None = None) -> Solution:
 
     # ---- plain expressions -------------------------------------------------
     expr = parse(text)
-    if not expr.free_symbols:
+    if not expr.free_symbols and not _typed_symbols(text):
         return solve_arithmetic(text)
     return _simplify_expression(expr, problem)
 
@@ -384,18 +384,29 @@ def _simplify_expression(expr, problem) -> Solution:
         cur = final
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
     sol.verified = all(s.verified for s in sol.steps) and same_expr_real(expr, cur)   # with no steps this is the only check
-    den = sp.fraction(sp.together(expr))[1]
-    if den.free_symbols and sp.fraction(sp.together(cur))[1] != den and not cur.has(sp.tan, sp.cot, sp.sec, sp.csc):
-        sol.alt_forms.append(f"Equal wherever the original is defined: it is undefined where {fmt(den)} = 0.")
+    try:
+        typed = parse(problem, evaluate=False)    # parsing already turned e^(ln x) and x/x into x and 1 and lost the domain
+    except (ParseError, ValueError):
+        typed = expr
+    before, after = _pole_conditions(typed), _pole_conditions(cur)
+    if before and not before <= after and not cur.has(sp.tan, sp.cot, sp.sec, sp.csc):
+        shown = [f"{fmt(c)} = 0" for c in sorted(before, key=fmt)]
+        sol.alt_forms.append("Equal wherever the original is defined: it is undefined where "
+                             + (", ".join(shown[:-1]) + " or " + shown[-1] if len(shown) > 1 else shown[0]) + ".")
     elif len(expr.free_symbols) == 1:
-        try:
-            typed = parse(problem, evaluate=False)    # parsing already turned e^(ln x) into x and lost its domain
-        except (ParseError, ValueError):
-            typed = expr
         note = _narrower_domain(typed, cur) if typed.has(sp.log, sp.Pow, sp.exp) else None
         if note:
             sol.alt_forms.append(note)
     return sol
+
+
+def _pole_conditions(e):
+    """Numerators of every denominator in e as typed: the expressions that must not be 0."""
+    out = set()
+    for p in e.atoms(sp.Pow):
+        if p.exp.is_number and p.exp.is_negative and p.base.free_symbols:
+            out.add(sp.factor(sp.fraction(sp.together(p.base))[0]))
+    return {c for c in out if not c.is_number}
 
 
 def _real_domain(e, x):

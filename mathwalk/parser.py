@@ -78,9 +78,12 @@ def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
     exact = exact or _DEC.get()     # inside decimal_mode, 0.1 is the exact 1/10
     if _FORBIDDEN.search(src):
         raise ParseError(f"Could not parse {text!r}: that input uses characters or names that are not allowed")
+    names = dict(_NAMESPACE)
+    if not evaluate:
+        names["factorial"] = lambda n: sp.factorial(n, evaluate=False)      # else 5! is 120 before any step runs
     try:
         out = parse_expr(src, transformations=_T_EXACT if exact else _T, evaluate=evaluate,
-                         global_dict=dict(_NAMESPACE), local_dict={"e": sp.E})
+                         global_dict=names, local_dict={"e": sp.E})
     except Exception as exc:  # SyntaxError, TokenError, TypeError...
         raise ParseError(f"Could not parse {text!r}: {exc}") from exc
     if isinstance(out, (tuple, sp.Tuple)):

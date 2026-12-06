@@ -27,6 +27,11 @@ class _StepPrinter(StrPrinter):
     def _print_Exp1(self, expr):
         return "e"      # the parser reads a bare e as Euler's number, so the text still round-trips
 
+    def _print_factorial(self, expr):
+        arg = expr.args[0]
+        text = self._print(arg)
+        return f"{text}!" if arg.is_Symbol or (arg.is_Integer and arg >= 0) else f"({text})!"
+
 
 # ---- decimal mode: numbers that were typed as decimals stay decimals (exact Rationals underneath) ----------------
 _DEC = contextvars.ContextVar("mathwalk_decimal_mode", default=False)

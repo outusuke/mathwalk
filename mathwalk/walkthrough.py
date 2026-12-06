@@ -650,7 +650,7 @@ def fraction_mul(a, b) -> list[dict] | None:
 # --------------------------------------------------------------------------- generic pager
 RULE_TITLES = {
     "add": "Add the numbers", "multiply": "Multiply the numbers", "divide": "Divide the numbers",
-    "power": "Evaluate the power", "long_division": "Divide the numbers",
+    "power": "Evaluate the power", "factorial": "Evaluate the factorial", "long_division": "Divide the numbers",
     "subtract_constant": "Subtract from both sides", "subtract_variable_term": "Move the x terms",
     "divide_both_sides": "Divide both sides", "clear_fractions": "Clear the fractions",
     "simplify_sides": "Simplify both sides", "check": "Check the answer", "simplify_radical": "Simplify the root", "lhopital": "L'Hôpital's rule",

@@ -145,6 +145,23 @@ def _power(base: int, e: int):
     return [sub(f"{b}^{e} means {b} multiplied by itself {e} times: " + "·".join([b] * e) + f" = {int(base) ** e}.")]
 
 
+def _factorial_text(n: int, value) -> str:
+    if n < 2:
+        return f"{n}! = 1."
+    if n <= 10:
+        return f"{n}! = " + " × ".join(str(i) for i in range(n, 0, -1)) + f" = {value}."
+    return f"{n}! is the product of every whole number from 1 to {n}: {value}."
+
+
+def _factorial(n: int):
+    out = [sub(f"{n}! means the product of all whole numbers from {n} down to 1.")]
+    acc = n
+    for k in range(n - 1, 1, -1):
+        out.append(sub(f"{acc} × {k} = {acc * k}."))
+        acc *= k
+    return out
+
+
 def _fraction_add(args, value):
     fr = [sp.Rational(a) for a in args]
     L = int(sp.ilcm(*[f.q for f in fr]))
@@ -261,6 +278,8 @@ def _substeps(node, value):
         return _multiplication(int(args[0]), int(args[1]))
     if node.is_Pow and args[0].is_Integer and args[1].is_Integer and 2 <= args[1] <= 6:
         return _power(int(args[0]), int(args[1]))
+    if node.func == sp.factorial and args[0].is_Integer and 3 <= args[0] <= 10:
+        return _factorial(int(args[0]))
     if all(a.is_Rational for a in args) and any(not a.is_Integer for a in args):
         if node.is_Add:
             return _fraction_add(args, value)
@@ -357,6 +376,7 @@ def _alt_forms(v, dec=False):
 
 _RULE_NAMES = {
     sp.Add: ("add", "Add/subtract"), sp.Mul: ("multiply", "Multiply/divide"), sp.Pow: ("power", "Evaluate the power"),
+    sp.factorial: ("factorial", "Evaluate the factorial"),
 }
 
 
@@ -450,6 +470,8 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
             rule, label = "multiply", "Multiply the fractions"
             text = f"{label}: {p1.p}/{p1.q} × {p2.p}/{p2.q} = {fmt(value)}."
             tex_before = rf"\frac{{{p1.p}}}{{{p1.q}}} \cdot \frac{{{p2.p}}}{{{p2.q}}}"
+        elif rule == "factorial" and node.args[0].is_Integer and node.args[0] >= 0:
+            text, tex_before = f"{label}: {_factorial_text(int(node.args[0]), fmt(value))}", None
         else:
             text, tex_before = f"{label}: {fmt(node, ordered=False)} = {fmt(value)}.", None
         st = make_step(

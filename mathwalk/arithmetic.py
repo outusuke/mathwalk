@@ -326,8 +326,6 @@ def _walk(node, value):
         if node.is_Add and len(args) >= 2 and _terminating(args):
             dp, ints = _scaled(args)
             origs = [wt.places_of(a) for a in args]
-            if dp == 0 and max(abs(i) for i in ints) < 10:
-                return "", []
             if all(i >= 0 for i in ints):
                 return "Add the numbers", wt.column_add(ints, "", dp, origs)
             if len(ints) == 2 and all(i <= 0 for i in ints):
@@ -341,7 +339,7 @@ def _walk(node, value):
         if node.is_Mul and len(args) == 2 and all(a.is_Integer for a in args):
             a, b = int(args[0]), int(args[1])
             big, small = max(abs(a), abs(b)), min(abs(a), abs(b))
-            if big >= 10 and small >= 2:
+            if small >= 2:
                 note = "One number is negative, so the product is negative." if (a < 0) != (b < 0) else ""
                 return "Multiply the numbers", wt.column_mul(abs(a), abs(b), note)
         if node.is_Mul and len(args) == 2 and args[1].is_Pow and args[1].exp == -1 \

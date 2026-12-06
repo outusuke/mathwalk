@@ -328,7 +328,7 @@ def _walk(node, value):
         if node.is_Mul and len(args) == 2 and args[1].is_Pow and args[1].exp == -1 \
                 and args[0].is_Integer and args[1].base.is_Integer:
             a, b = int(args[0]), int(args[1].base)
-            if a != 0 and abs(b) >= 2 and value.is_Integer and abs(a) >= 10:
+            if a != 0 and abs(b) >= 2 and value.is_Integer:
                 frames = wt.long_division(abs(a), abs(b))["frames"]
                 if a < 0 or b < 0:                     # divide the absolute values, then say what the sign is
                     frames = [wt.sign_frame(str(a), str(b), r"\div ", (a < 0) != (b < 0), "quotient"), *frames]

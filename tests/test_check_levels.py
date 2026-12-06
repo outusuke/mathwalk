@@ -88,7 +88,7 @@ def test_generic_equation_is_sampled(q, monkeypatch):
     assert s.check == "sampled" and not s.verified and s.steps[0].check == "sampled"
     lhs, rhs = q.split("=")
     expr = sp.sympify(lhs.replace("^", "**")) - sp.sympify(rhs.replace("^", "**"))
-    roots = sp.sympify(s.answer)
+    roots = sp.FiniteSet(sp.sympify(s.answer.split("=", 1)[1]))
     assert len(roots) == 1 and abs(sp.N(expr.subs(x, list(roots)[0]), 30)) < RESIDUAL
     monkeypatch.setattr(V, "eq_agrees", lambda *a: False)
     assert solve(q).check == "none"

@@ -14,6 +14,6 @@ def test_no_note_when_the_base_is_not_in_doubt(q):
     assert LOG_NOTE not in solve(q).alt_forms
 
 
-@pytest.mark.parametrize("q, ans", [("log10(100)", "2"), ("log2(8)", "3"), ("log10(x)=2", "{100}"), ("log2(x)=3", "{8}")])
+@pytest.mark.parametrize("q, ans", [("log10(100)", "2"), ("log2(8)", "3"), ("log10(x)=2", "x = 100"), ("log2(x)=3", "x = 8")])
 def test_log10_and_log2_use_their_base(q, ans):
     assert solve(q).answer == ans

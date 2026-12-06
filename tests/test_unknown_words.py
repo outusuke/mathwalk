@@ -21,7 +21,7 @@ def test_words_are_refused_instead_of_becoming_products_of_letters(q):
     ("theta+1=3", "theta = 2"),
     ("2alpha=6", "alpha = 3"),
     ("arcsin(1/2)", "pi/6"),
-    ("arctan(x)=1", "{tan(1)}"),
+    ("arctan(x)=1", "x = tan(1)"),
 ])
 def test_ordinary_input_is_still_understood(q, ans):
     assert solve(q).answer == ans

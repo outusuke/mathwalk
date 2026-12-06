@@ -26,4 +26,4 @@ def test_even_roots_and_positive_bases_are_left_alone(q, ans):
 
 
 def test_it_agrees_with_how_an_equation_treats_the_cube_root():
-    assert solve("x^(1/3)=-2").answer == "{-8}"
+    assert solve("x^(1/3)=-2").answer == "x = -8"

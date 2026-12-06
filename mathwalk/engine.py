@@ -347,7 +347,13 @@ def _generic_equation(eq, x, problem) -> Solution:
     sol.steps.append(make_step("solve_with_cas",
                                "No detailed steps available for this equation type yet; solved by computer algebra.",
                                eq, shown, check=V.sampled(V.eq_agrees(eq, x, result))))
-    if result == sp.S.EmptySet:
+    if isinstance(result, sp.FiniteSet) and result:
+        ordered = sorted(result, key=lambda r: float(sp.N(r)))
+        shown = "   or   ".join(f"{fmt(x)} = {fmt(r)}" for r in ordered)
+        sol.steps[-1].after = shown
+        sol.answer = shown
+        sol.answer_latex = r" \quad\text{or}\quad ".join(f"{fmt_latex(x)} = {fmt_latex(r)}" for r in ordered)
+    elif result == sp.S.EmptySet:
         sol.answer = sol.answer_latex = "No solution"
     elif result == sp.S.Reals:
         sol.answer = sol.answer_latex = "All real numbers"

@@ -18,4 +18,4 @@ def test_notes_come_before_the_not_proven_warning():
 
 
 def test_fallback_answer_is_written_like_every_other_answer():
-    assert solve("x^5-x+1=0").answer == "{CRootOf(x^5 - x + 1, 0)}"
+    assert solve("x^5-x+1=0").answer == "x = CRootOf(x^5 - x + 1, 0)"

@@ -28,7 +28,7 @@ def test_log_identity_is_true_on_its_domain():
 
 
 def test_three_halves_power_is_not_treated_as_a_square_root():
-    assert solve("x^(3/2)=8").answer == "{4}"
+    assert solve("x^(3/2)=8").answer == "x = 4"
 
 
 @pytest.mark.parametrize("q", ["(x^2+1)/x=0", "|x^2+1|=0"])

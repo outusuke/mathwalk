@@ -97,8 +97,10 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
             done, n = V.linear_system_complete([e.lhs - e.rhs for e in eqs], syms, res)
         sol.steps.append(_step("solve_with_cas", "No detailed steps for this kind of system yet; solved by computer algebra.", eqs, txt, sat))
         linear_family = isinstance(n, str)
-        runs = None if done or not sat else V.system_scan([e.lhs - e.rhs for e in eqs], syms, res)
-        if runs:
+        runs = None if done else V.system_scan([e.lhs - e.rhs for e in eqs], syms, res)
+        if runs is False:
+            raise NotImplementedError("the answer found by the algebra misses a real solution")
+        if runs and sat:
             st = _step("check_completeness", "Look for other real solutions by searching numerically from many starting points.",
                        f"found {len(res)} different solutions", f"{runs} searches found nothing new", False)
             st.check = V.sampled(True)

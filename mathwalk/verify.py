@@ -163,7 +163,7 @@ def system_complete(exprs, syms, sols):
 
 def system_scan(exprs, syms, sols, span=12, grid=9):
     """Newton searches for real solutions of exprs = 0 in two unknowns from a grid of starting points.
-    Returns the number of searches, or None if the scan cannot be set up or finds a root that sols lacks."""
+    Returns the number of searches, None if the scan cannot be set up, or False if it finds a root that sols lacks."""
     import cmath
     import math
     if len(syms) != 2:
@@ -223,7 +223,7 @@ def system_scan(exprs, syms, sols, span=12, grid=9):
             if root is None:
                 continue
             if not any(math.hypot(root[0] - k[0], root[1] - k[1]) < 1e-6 * (1 + abs(k[0]) + abs(k[1])) for k in known):
-                return None
+                return False
     return runs
 
 

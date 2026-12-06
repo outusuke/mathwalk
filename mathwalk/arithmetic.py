@@ -430,6 +430,111 @@ def _real_odd_roots(e):
         lambda n: sp.real_root(n.base, n.exp.q) if n.exp.p == 1 else sp.Pow(sp.real_root(n.base, n.exp.q), n.exp.p, evaluate=False))
 
 
+def _pure_surd(n) -> bool:
+    return not n.free_symbols and all(isinstance(x, sp.Number) for x in n.atoms())
+
+
+def _has_root(n) -> bool:
+    return any(p.exp.is_Rational and not p.exp.is_Integer for p in n.atoms(sp.Pow))
+
+
+def _sqrt_only(n) -> bool:
+    return all(p.exp.is_Integer or p.exp in (sp.S.Half, -sp.S.Half) for p in n.atoms(sp.Pow))
+
+
+def _par(x) -> str:
+    return f"({fmt(x)})" if x.is_Add or x.is_negative else fmt(x)
+
+
+def _top(x) -> str:
+    return f"({fmt(x)})" if x.is_Add else fmt(x)
+
+
+def _bottom(x) -> str:
+    return f"({fmt(x)})" if x.is_Add or x.is_Mul or x.is_negative else fmt(x)
+
+
+def _rationalize(num, den):
+    shown = f"{_top(num)}/{_bottom(den)}"
+    rest = den.as_coeff_Mul()[1]
+    if rest.is_Pow and rest.exp == sp.S.Half and rest.base.is_Integer:
+        bottom = sp.expand(den * rest)
+        value = sp.expand(num * rest / bottom)
+        return ("rationalize", "Rationalize the denominator", value,
+                [sub(f"Multiply the top and the bottom by {fmt(rest)}, so the root leaves the bottom: "
+                     f"{_par(den)}·{fmt(rest)} = {fmt(bottom)}."),
+                 sub(f"The top becomes {fmt(sp.expand(num * rest))}, so {shown} = {fmt(value)}.")], shown)
+    if den.is_Add and len(den.args) == 2:
+        conj = den.args[0] - den.args[1]
+        bottom = sp.expand(den * conj)
+        if bottom.is_Rational and bottom != 0:
+            top = sp.expand(num * conj)
+            value = sp.expand(top / bottom)
+            return ("rationalize", "Rationalize the denominator", value,
+                    [sub(f"Multiply the top and the bottom by the conjugate {fmt(conj)} (the same terms with the sign between them changed)."),
+                     sub(f"Bottom: {_par(den)}·{_par(conj)} = {fmt(bottom)}, because (a + b)(a − b) = a² − b²."),
+                     sub(f"Top: {_par(num)}·{_par(conj)} = {fmt(top)}."),
+                     sub(f"Divide: {_top(top)}/{_bottom(bottom)} = {fmt(value)}.")], shown)
+    return None
+
+
+def _expand_subs(node, value):
+    if node.is_Pow and node.exp == 2 and len(node.base.args) == 2:
+        a, b = node.base.args
+        return [sub(f"Square a sum: (a + b)² = a² + 2ab + b², here a = {fmt(a)} and b = {fmt(b)}."),
+                sub(f"{_par(a)}² + 2·{_par(a)}·{_par(b)} + {_par(b)}² = {fmt(sp.expand(a ** 2))} + {_par(sp.expand(2 * a * b))} "
+                    f"+ {_par(sp.expand(b ** 2))} = {fmt(value)}.")]
+    adds = [x for x in node.args if x.is_Add] if node.is_Mul else []
+    if len(adds) == 2 and len(node.args) == 2 and all(len(x.args) == 2 for x in adds):
+        p, q = adds
+        common = set(p.args) & set(q.args)
+        if len(common) == 1:
+            a = common.pop()
+            b = next(t for t in p.args if t != a)
+            if sp.expand(b + next(t for t in q.args if t != a)) == 0:
+                return [sub(f"These are conjugates, so (a + b)(a − b) = a² − b², here a = {fmt(a)} and b = {fmt(b)}."),
+                        sub(f"{_par(a)}² − {_par(b)}² = {fmt(sp.expand(a ** 2))} − {_par(sp.expand(b ** 2))} = {fmt(value)}.")]
+        return [sub("Multiply every term of the first bracket by every term of the second: "
+                    + " + ".join(f"{_par(x)}·{_par(y)}" for x in p.args for y in q.args) + "."),
+                sub(f"Simplify and combine like terms: {fmt(value)}.")]
+    return [sub("Multiply out the brackets and combine like terms.")]
+
+
+def _surd_reduce(node, parent):
+    """First thing to do to a number with square roots in it: (rule, label, value, substeps, shown), or None."""
+    if node.is_Atom or _is_num(node) or not _pure_surd(node) or not (_has_root(node) and _sqrt_only(node)):
+        return None
+    if node.is_Pow and node.exp == -1 and parent is not None and parent.is_Mul:
+        return None
+    if node.is_Mul and len(node.args) == 2:
+        for num, recip in (node.args, node.args[::-1]):
+            if recip.is_Pow and recip.exp == -1 and _has_root(recip.base):
+                found = _rationalize(num, recip.base)
+                if found:
+                    return found
+    big_pow = node.is_Pow and node.exp.is_Integer and 2 <= node.exp <= 4 and node.base.is_Add
+    if big_pow or (node.is_Mul and sum(x.is_Add for x in node.args) >= 2):
+        value = sp.expand(node)
+        if len(fmt(value)) < len(fmt(node)):         # same rule as "simplify": only when strictly shorter
+            return "expand", "Expand the brackets", value, _expand_subs(node, value), None
+    value = node.doit()
+    if fmt(value) != fmt(node):
+        if node.is_Mul and any(x.is_Add for x in node.args):
+            return "distribute", "Distribute", value, [], None
+        rule, label = ("multiply", "Multiply") if node.is_Mul else _RULE_NAMES.get(node.func, ("evaluate", "Evaluate"))
+        return rule, label, value, [], None
+    return None
+
+
+def _surd_find(node, parent=None, path=()):
+    for i, child in enumerate(node.args):
+        hit = _surd_find(child, node, path + (i,))
+        if hit:
+            return hit
+    red = _surd_reduce(node, parent)
+    return (path, node, red) if red else None
+
+
 def _solve_arithmetic(problem: str, dec: bool) -> Solution:
     typed = _norm(parse(problem, evaluate=False, exact=dec))
     real = _norm(_real_odd_roots(typed))
@@ -491,6 +596,16 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
         sol.steps.append(make_step("combine_like_terms", "Combine like terms (add the coefficients of the same root).",
                                    cur, final, sp.simplify(cur.doit() - final) == 0, ordered=False))
         cur = final
+    if not dec:
+        for _ in range(50):
+            hit = _surd_find(cur)
+            if not hit:
+                break
+            path, node, (rule, label, value, subs, shown) = hit
+            nxt = _norm(_replace(cur, path, value))
+            sol.steps.append(make_step(rule, f"{label}: {shown or fmt(node, ordered=False)} = {fmt(value)}.", cur, nxt,
+                                       verified=sp.simplify(nxt.doit() - truth) == 0, ordered=False, substeps=subs))
+            cur, final = nxt, nxt
     sol.answer, sol.answer_latex = fmt(final), fmt_latex(final)
     sol.alt_forms = (sol.alt_forms or []) + _alt_forms(truth, dec)
     _decimal_walk(sol, truth, dec)

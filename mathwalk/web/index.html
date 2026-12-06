@@ -17,6 +17,11 @@ input{flex:1;min-width:0;padding:14px;font-size:1.1rem;border:1px solid var(--li
 button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
 .ex{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px}
 .ex button{background:var(--card);color:var(--muted);border:1px solid var(--line);padding:6px 10px;font-size:.85rem}
+.ex .more{background:none;color:var(--accent);border-color:transparent}
+.keys{display:none;gap:6px;margin:10px 0 0;overflow-x:auto}
+.keys button{flex:1 0 auto;min-width:44px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:1.1rem}
+@media (pointer:coarse){.keys{display:flex}.ex button{padding:9px 12px;font-size:.9rem}}
+.share{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
 .step .n{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
 .step .why{margin:4px 0 8px}
@@ -112,12 +117,13 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
 <main>
   <h1>MathSteps</h1>
   <div class="row">
-    <input id="q" placeholder="e.g. 2x+3=11, x^2-5x+6=0, d/dx x^2*sin(x)" autofocus autocomplete="off" autocapitalize="off">
+    <input id="q" aria-label="Problem to solve" placeholder="e.g. 2x+3=11, x^2-5x+6=0, d/dx x^2*sin(x)" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="go">Solve</button>
   </div>
+  <div class="keys" id="keys" role="group" aria-label="Math symbols"></div>
   <div class="ex" id="ex"></div>
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
-  <div id="out"></div>
+  <div id="out" aria-live="polite"></div>
 </main>
 <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="vtitle" hidden>
   <header><button id="vclose" aria-label="Close">✕</button><span id="vtitle"></span></header>
@@ -130,8 +136,27 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
 <script>
 const $ = id => document.getElementById(id);
 const EXAMPLES = ["288/11","1234+5678","1000-457","47*23","2x+3=11","3(x-1)+2=5x-7","x^2-5x+6=0","x^2-2x-1=0","d/dx x^2*sin(x)","3+4*(2-1)^2-6/3","x/2+1/3=5","(x+1)/(x-2)=3","sqrt(x+6)=x","2^x=8","|x-2|=5","x^3-4x=0","x^2-5x+6>0","-2x+4>10","(x-1)/(x+2)>=0","sqrt(50)+sqrt(8)","x+y=5, x-y=1","3x+2y=16, 5x-4y=6","integrate x^2 sin(x)","integrate cos(3x)","integrate 1/(x^2+1) from 0 to 1","(x^2-4)/(x-2)","lim x->0 sin(x)/x","lim x->oo (3x^2+1)/(x^2-5)","sin(x)=1/2","2sin(x)^2-sin(x)-1=0","log(x)+log(x-3)=1","e^x=5"];
-EXAMPLES.forEach(e => { const b = document.createElement("button"); b.textContent = e;
-  b.onclick = () => { $("q").value = e; solve(); }; $("ex").appendChild(b); });
+const FEATURED = ["2x+3=11","x^2-5x+6=0","x+y=5, x-y=1","x^2-5x+6>0","d/dx x^2*sin(x)","integrate x^2 sin(x)","lim x->0 sin(x)/x","sin(x)=1/2"];   // one of each kind first
+EXAMPLES.sort((a, b) => (FEATURED.indexOf(b) + 1 > 0) - (FEATURED.indexOf(a) + 1 > 0) || FEATURED.indexOf(a) - FEATURED.indexOf(b));
+const SHOWN = FEATURED.length;
+let allExamples = false;
+function drawExamples(){
+  const ex = $("ex"); ex.textContent = "";
+  EXAMPLES.slice(0, allExamples ? EXAMPLES.length : SHOWN).forEach(e => { const b = document.createElement("button"); b.textContent = e;
+    b.onclick = () => { $("q").value = e; solve(); }; ex.appendChild(b); });
+  const m = document.createElement("button"); m.className = "more"; m.setAttribute("aria-expanded", allExamples);
+  m.textContent = allExamples ? "Fewer examples ▴" : "More examples ▾";
+  m.onclick = () => { allExamples = !allExamples; drawExamples(); }; ex.appendChild(m);
+}
+drawExamples();
+// symbols that are awkward on a phone keyboard; the buttons keep the keyboard open and insert at the cursor
+["^", "√(", "(", ")", "|", "π", "≤", "≥", "/"].forEach(k => { const b = document.createElement("button"); b.type = "button"; b.textContent = k;
+  b.setAttribute("aria-label", "insert " + k);
+  b.onmousedown = e => e.preventDefault();
+  b.onclick = () => { const q = $("q"), a = q.selectionStart ?? q.value.length, z = q.selectionEnd ?? a;
+    q.setRangeText(k, a, z, "end"); q.focus(); };
+  $("keys").appendChild(b); });
+if(!matchMedia("(pointer:coarse)").matches) $("q").focus();      // on a phone this would only pop the keyboard over the page
 
 function tex(el, s){            // render LaTeX if KaTeX loaded, else plain text
   // trust only \htmlClass, which the server uses to mark changed parts (hl-old / hl-new)
@@ -331,10 +356,23 @@ $("viewer").addEventListener("touchend", e => { const d = e.changedTouches[0].cl
 
 const LEVELS = {exact: ["ok", "verified"], sampled: ["warn", "sampled, not proven"], none: ["bad", "not checked"]};
 
+// the address keeps the problem, so a solution can be shared, bookmarked and reached with the back button
+function setHash(q, varName){
+  const h = "#q=" + encodeURIComponent(q) + (varName ? "&var=" + encodeURIComponent(varName) : "");
+  if(location.hash !== h) history.pushState(null, "", h);
+}
+function fromHash(){
+  const m = /^#q=([^&]*)(?:&var=(.*))?$/.exec(location.hash);
+  if(!m) return false;
+  try{ $("q").value = decodeURIComponent(m[1]); solve(m[2] ? decodeURIComponent(m[2]) : undefined); return true; }catch(_){ return false; }
+}
+window.addEventListener("popstate", () => { if(!fromHash()){ $("q").value = ""; $("out").textContent = ""; } });
+
 let inflight = null;
 async function solve(varName){
   const q = $("q").value.trim(); if(!q) return;
   const out = $("out"); out.textContent = "Solving…";
+  setHash(q, varName);
   if(inflight) inflight.abort();
   const ctl = inflight = new AbortController();
   try{
@@ -379,7 +417,11 @@ async function solve(varName){
     if(d.check !== "exact"){ const w = document.createElement("div");
       w.className = d.check === "sampled" ? "note warn" : "note err";
       w.textContent = d.check === "sampled" ? "Not proven. The answer agrees at test points only."
-                                            : "Warning: at least one step was not checked."; a.appendChild(w); } out.appendChild(a);
+                                            : "Warning: at least one step was not checked."; a.appendChild(w); }
+    const sh = document.createElement("button"); sh.className = "share"; sh.textContent = "Copy link to this solution";
+    sh.onclick = async () => { try{ await navigator.clipboard.writeText(location.href); sh.textContent = "Link copied ✓"; }
+                               catch(_){ sh.textContent = "Copy the address bar instead"; } };
+    a.appendChild(sh); out.appendChild(a);
     const paintAll = () => { cards.forEach(paintPreview); paintPreview(a); }; paintAll();
     if(cards.length){
       let shown = 1;
@@ -392,9 +434,11 @@ async function solve(varName){
       const bar = document.createElement("div"); bar.className = "bar"; bar.append(nb, ab);
       out.insertBefore(bar, a); upd();
     }
+    if(matchMedia("(pointer:coarse)").matches && out.getBoundingClientRect().top > innerHeight * .55) out.scrollIntoView({behavior:"smooth", block:"start"});
   }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
 }
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
+fromHash();
 $("go").onclick = () => solve(); $("q").addEventListener("keydown", e => e.key === "Enter" && solve());
 </script>
 </body>

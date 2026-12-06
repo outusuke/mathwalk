@@ -227,3 +227,100 @@ def test_two_variables_offer_a_choice_and_solving_for_one_works(page):
     page.wait_for_selector(".step")
     assert page.locator("button:has-text('Solve for')").count() == 0
     assert page.locator(".err").count() == 0
+
+
+# ---- ease of use ------------------------------------------------------------------------------------
+def test_only_a_few_examples_show_until_asked(page):
+    page.goto(page.base)
+    shown = page.locator("#ex button:not(.more)").count()
+    assert shown == 8
+    page.click(".more")
+    assert page.locator("#ex button:not(.more)").count() > shown
+    assert page.get_attribute(".more", "aria-expanded") == "true"
+    page.click(".more")
+    assert page.locator("#ex button:not(.more)").count() == shown
+
+
+def test_the_first_examples_cover_different_kinds_of_problem(page):
+    page.goto(page.base)
+    first = page.locator("#ex button:not(.more)").all_text_contents()
+    assert any(t.startswith("d/dx") for t in first) and any("lim" in t for t in first) and any(">" in t for t in first)
+
+
+def test_the_address_keeps_the_problem_and_opens_it_again(page):
+    solve(page, "2x+3=11")
+    assert page.evaluate("decodeURIComponent(location.hash)") == "#q=2x+3=11"
+    page.goto(page.base + "#q=x%5E2-5x%2B6%3D0")
+    page.wait_for_selector(".step")
+    assert page.input_value("#q") == "x^2-5x+6=0"
+    page.click(".alt2")
+    assert "x=2orx=3" in page.inner_text(".answer")      # KaTeX keeps the plain source next to the typeset text
+
+
+def test_back_button_returns_to_the_previous_problem(page):
+    solve(page, "2x+3=11")
+    page.fill("#q", "x+1=3")
+    page.click("#go")
+    for _ in range(40):
+        if page.evaluate("decodeURIComponent(location.hash)") == "#q=x+1=3":
+            break
+        page.wait_for_timeout(100)
+    page.go_back()
+    for _ in range(40):
+        if page.input_value("#q") == "2x+3=11":
+            break
+        page.wait_for_timeout(100)
+    assert page.input_value("#q") == "2x+3=11"
+    page.wait_for_selector(".step")
+    assert "2x+3=11" in page.inner_text("#out")
+
+
+def test_a_variable_choice_is_kept_in_the_address(page):
+    page.goto(page.base + "#q=2x%2By%3D10&var=y")
+    page.wait_for_selector(".step")
+    page.click(".alt2")
+    assert "y=10−2x" in page.inner_text(".answer")
+
+
+def test_the_answer_has_a_copy_link_button_and_results_are_announced(page):
+    solve(page, "2x+3=11", show_all=True)
+    assert page.locator(".answer .share").count() == 1
+    assert page.get_attribute("#out", "aria-live") == "polite"
+    assert page.get_attribute("#q", "aria-label")
+
+
+def test_symbol_keys_are_hidden_with_a_mouse_and_insert_at_the_cursor_on_touch(browser, base):
+    ctx = browser.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True)
+    pg = ctx.new_page()
+    pg.goto(base)
+    assert pg.locator("#keys").is_visible()
+    pg.fill("#q", "x2=9")
+    pg.evaluate("document.querySelector('#q').setSelectionRange(1, 1)")
+    pg.click("#keys button:has-text('^')")
+    assert pg.input_value("#q") == "x^2=9"
+    assert pg.evaluate("document.activeElement.id") == "q"
+    assert pg.evaluate("document.querySelector('#q').selectionStart") == 2
+    ctx.close()
+
+
+def test_a_phone_is_not_given_the_keyboard_on_load_but_a_desktop_is(browser, base):
+    phone = browser.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True)
+    pg = phone.new_page()
+    pg.goto(base)
+    assert pg.evaluate("document.activeElement.id") != "q"
+    phone.close()
+    desk = browser.new_context(viewport={"width": 1200, "height": 800})
+    pg = desk.new_page()
+    pg.goto(base)
+    assert pg.evaluate("document.activeElement.id") == "q"
+    assert not pg.locator("#keys").is_visible()
+    desk.close()
+
+
+def test_example_buttons_are_big_enough_to_tap(browser, base):
+    ctx = browser.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True)
+    pg = ctx.new_page()
+    pg.goto(base)
+    heights = pg.evaluate("[...document.querySelectorAll('#ex button, #keys button')].map(b => b.getBoundingClientRect().height)")
+    assert min(heights) >= 36
+    ctx.close()

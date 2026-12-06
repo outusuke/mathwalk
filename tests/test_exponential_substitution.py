@@ -23,6 +23,6 @@ def test_the_substitution_is_shown():
     assert rules[0] == "substitute_power" and "solve_for_u" in rules and rules[-1] == "check"
 
 
-def test_unrelated_bases_are_still_refused_not_guessed():
-    with pytest.raises(ValueError):
-        solve("2^x+3^x=5")
+def test_unrelated_bases_are_solved_numerically_not_by_substitution():
+    s = solve("2^x+3^x=5")
+    assert s.type == "equation_numeric" and s.answer == "x = 1"

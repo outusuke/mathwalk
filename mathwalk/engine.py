@@ -22,6 +22,7 @@ from .verify import same_expr
 from .limit import LIM_RE, parse_limit, solve_limit
 from .rational import simplify_rational
 from . import transcendental
+from .numeric import solve_numeric
 
 
 class UnsupportedProblem(ValueError):
@@ -338,7 +339,10 @@ def _linear_in_parameters(eq, x, problem):
 def _generic_equation(eq, x, problem) -> Solution:
     """Fallback: right answer from SymPy, but only ONE opaque step."""
     result = sp.solveset(sp.Eq(eq.lhs, eq.rhs), x, sp.S.Reals)
-    if isinstance(result, sp.ConditionSet):
+    if result.has(sp.ConditionSet):
+        numeric_sol = solve_numeric(eq, x, problem)
+        if numeric_sol is not None:
+            return numeric_sol
         raise UnsupportedProblem("This equation type isn't supported yet, so no reliable answer can be given.")
     sol = Solution(problem=problem, type="equation_generic", detailed=False)
     gap = sp.Complement(sp.S.Reals, result)

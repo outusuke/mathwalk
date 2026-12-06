@@ -118,6 +118,7 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 - A denominator that cancels while parsing (`x/x`, `(x+4)/(x+4)`) still keeps its zero out of the domain, and the answer says so. A simplified answer that exists on more x than the original says where the original is defined.
 - Simplification assumes real x, so `ln(e^x)` is `x` and `sqrt(x^2)` is `Abs(x)`. Odd roots of negative numbers are real: `(-8)^(1/3)` is `-2`.
 - Undefined input (`1/0`, `ln(0)`, `tan(pi/2)`) and `≠` are refused. Euler's number is written `e` in plain-text answers.
+- An equation in one letter with no closed form (`x*e^x = 1`, `x = cos(x)`, `2^x + 3^x = 5`) gets decimal roots from a search for sign changes between -50 and 50. Each root is narrowed by bisection to a gap under 1e-12 and the signs at both ends are checked exactly. A root that is a simple fraction is shown exactly. The answer is `"exact"` only when the slope never changes sign, the expression is continuous everywhere and one root is found. Otherwise it is `"sampled"`, because a root outside the window or a touching root could be missed. If nothing is found the problem is refused.
 
 ## License
 

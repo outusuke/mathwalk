@@ -26,7 +26,7 @@ _NAMESPACE = {"__builtins__": {}, **{n: getattr(sp, n) for n in _NAMES}, "abs": 
               "log10": lambda a: sp.log(a, 10), "log2": lambda a: sp.log(a, 2),
               **{"arc" + n: getattr(sp, "a" + n) for n in "sin cos tan cot sec csc sinh cosh tanh".split()}}
 _WORD = re.compile(r"[A-Za-z]+")
-_STOPWORDS = frozenset("is of to or in at by if on and the for are ans let set use".split())
+_STOPWORDS = frozenset("is of to or in at by if on and the for are ans let set use mod sum div gcd lcm inf".split())
 _FORBIDDEN = re.compile(r"__|[\"'`\[\]{}:;@\\]|\.\s*[A-Za-z_]|\blambda\b")
 
 _REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2", "³": "^3", "π": " pi "}

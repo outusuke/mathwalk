@@ -45,11 +45,13 @@ def simplify_rational(expr, problem) -> Solution | None:
     x = syms[0]
     tog = sp.together(expr)
     num, den = sp.fraction(tog)
-    if not den.has(x) or sp.degree(den, x) < 1:
+    if not den.has(x):
         return None
     try:
-        sp.Poly(num, x); sp.Poly(den, x)
-    except sp.PolynomialError:
+        if sp.Poly(den, x).degree() < 1:
+            return None
+        sp.Poly(num, x)
+    except sp.PolynomialError:       # sin(x)/cos(x), e^x/(e^x+1): not a ratio of polynomials in x
         return None
     g = sp.gcd(num, den)
     if g.is_number:                       # nothing to cancel

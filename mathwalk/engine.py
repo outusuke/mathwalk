@@ -384,4 +384,7 @@ def _simplify_expression(expr, problem) -> Solution:
         cur = final
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
     sol.verified = all(s.verified for s in sol.steps) and same_expr(expr, cur)   # with no steps this is the only check
+    den = sp.fraction(sp.together(expr))[1]
+    if den.free_symbols and sp.fraction(sp.together(cur))[1] != den and not cur.has(sp.tan, sp.cot, sp.sec, sp.csc):
+        sol.alt_forms.append(f"Equal wherever the original is defined: it is undefined where {fmt(den)} = 0.")
     return sol

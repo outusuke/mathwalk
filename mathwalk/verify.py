@@ -113,6 +113,27 @@ def periodic_members_ok(eq, x, fn, period, members) -> bool:
         return False
 
 
+def linear_system_complete(exprs, syms, sols):
+    """(True, text) when exprs are all linear and sols is exactly their solution set: none because the ranks of
+    A and [A|b] differ, or one family whose free letters account for every dimension the system leaves open."""
+    try:
+        A, b = sp.linear_eq_to_matrix(exprs, syms)
+        if any(sp.Poly(e, *syms).total_degree() > 1 for e in exprs):
+            return False, None
+        r, ra = A.rank(), A.row_join(b).rank()
+        if not sols:
+            return r != ra, "no solutions: the equations contradict each other"
+        if len(sols) != 1 or r != ra:
+            return False, None
+        d = sols[0]
+        free = [v for v in syms if v not in d]
+        if not free or len(d) != r or any(not v.free_symbols <= set(free) for v in d.values()):
+            return False, None
+        return True, f"{len(free)} free variable(s), {len(syms)} unknowns - rank {r}"
+    except SOFT_ERRORS:
+        return False, None
+
+
 def system_complete(exprs, syms, sols):
     """(True, n) if sols are all the complex solutions of exprs = 0: a Groebner basis gives n, the number of
     solutions counted with multiplicity, and n distinct solutions found leaves no room for another."""

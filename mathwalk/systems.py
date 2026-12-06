@@ -55,10 +55,17 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         txt = "   or   ".join(", ".join(f"{fmt(k)} = {fmt(v)}" for k, v in d.items()) for d in res) or "No solution"
         sat = all(sp.simplify((e.lhs - e.rhs).subs(d)) == 0 for d in res for e in eqs)
         done, n = V.system_complete([e.lhs - e.rhs for e in eqs], syms, res)
+        if not done:
+            done, n = V.linear_system_complete([e.lhs - e.rhs for e in eqs], syms, res)
         sol.steps.append(_step("solve_with_cas", "No detailed steps for this kind of system yet; solved by computer algebra.", eqs, txt, sat))
-        sol.steps.append(_step("check_completeness", "No solution is missing if the number of solutions counted with multiplicity "
+        linear_family = isinstance(n, str)
+        sol.steps.append(_step("check_completeness",
+                               "A linear system has one solution family; its size is fixed by the rank of the equations."
+                               if linear_family else
+                               "No solution is missing if the number of solutions counted with multiplicity "
                                "equals the number of different solutions found.",
                                f"found {len(res)} different solutions",
+                               n if linear_family else
                                "counted with multiplicity: " + ("not decided" if n is None else str(n)), sat and done))
         sol.verified = sat and done
         sol.answer = sol.answer_latex = txt

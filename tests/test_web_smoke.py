@@ -163,13 +163,14 @@ def test_phone_width_has_no_overflow_errors_or_external_requests(page, q):
 def test_exact_answer_shows_verified_and_no_banner(page):
     solve(page, "2x+3=11", show_all=True)
     assert page.text_content(".step .badge") == "verified"
-    assert "Not proven" not in page.text_content(".answer") and "not checked" not in page.text_content(".answer")
+    assert "not a proof" not in page.text_content(".answer") and "not checked" not in page.text_content(".answer")
 
 
-def test_sampled_answer_is_labelled_not_proven(page):
+def test_sampled_answer_is_labelled_as_checked_at_test_points(page):
     solve(page, "x^5-x-1=0", show_all=True)
-    assert page.text_content(".step .badge") == "sampled, not proven"
-    assert "Not proven. The answer agrees at test points only." in page.text_content(".answer")
+    assert page.text_content(".step .badge") == "checked at test points"
+    assert "not a proof" in page.get_attribute(".step .badge", "title")
+    assert "Checked at test points only." in page.text_content(".answer")
     assert page.errors == []
 
 

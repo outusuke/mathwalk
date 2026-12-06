@@ -409,7 +409,10 @@ document.addEventListener("keydown", e => { if($("viewer").hidden) return;
 let tx = 0; $("viewer").addEventListener("touchstart", e => tx = e.touches[0].clientX, {passive:true});
 $("viewer").addEventListener("touchend", e => { const d = e.changedTouches[0].clientX - tx; if(Math.abs(d) > 60) vgo(d < 0 ? 1 : -1); });
 
-const LEVELS = {exact: ["ok", "verified"], sampled: ["warn", "sampled, not proven"], none: ["bad", "not checked"]};
+const LEVELS = {
+  exact:   ["ok",   "verified",               "Proven exactly, not just tried on numbers."],
+  sampled: ["warn", "checked at test points", "Tried on many numbers and it held every time; this is not a proof."],
+  none:    ["bad",  "not checked",            "This step was not verified."]};
 
 // the address keeps the problem, so a solution can be shared, bookmarked and reached with the back button
 function setHash(q, varName){
@@ -451,7 +454,7 @@ async function solve(varName){
       h.textContent = "Step " + (i+1);
       const lv = LEVELS[s.check] || LEVELS.none;
       const b = document.createElement("span"); b.className = "badge " + lv[0];
-      b.textContent = lv[1]; h.appendChild(b);
+      b.textContent = lv[1]; b.title = lv[2]; h.appendChild(b);
       const why = document.createElement("div"); why.className = "why"; why.textContent = s.explain;
       const m1 = document.createElement("div"), m2 = document.createElement("div"); m1.className = m2.className = "math";
       const hl = window.katex && (s.before_hl || s.after_hl);   // marks need KaTeX; else plain LaTeX
@@ -471,7 +474,7 @@ async function solve(varName){
       hb.onclick = () => openViewer(w.title, w.frames); addPreview(a, w.title, w.frames); a.appendChild(hb); });
     if(d.check !== "exact"){ const w = document.createElement("div");
       w.className = d.check === "sampled" ? "note warn" : "note err";
-      w.textContent = d.check === "sampled" ? "Not proven. The answer agrees at test points only."
+      w.textContent = d.check === "sampled" ? "Checked at test points only. The answer held on every number tried, but this is not a proof."
                                             : "Warning: at least one step was not checked."; a.appendChild(w); }
     const sh = document.createElement("button"); sh.className = "share"; sh.textContent = "Copy link to this solution";
     sh.onclick = async () => { try{ await navigator.clipboard.writeText(location.href); sh.textContent = "Link copied ✓"; }

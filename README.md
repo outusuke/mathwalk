@@ -60,7 +60,7 @@ Every step in the JSON has `rule`, `explain`, `before`, `after`, LaTeX versions 
 
 `verified` is true only when `check` is `"exact"`. `Solution` has the same two fields. Its `check` is the weakest of its steps and of the solver's own check of the answer, in the order exact, sampled, none.
 
-Don't show a step or an answer to a learner as proven unless `verified` is true. For `"sampled"` and `"none"`, show a warning. The web page shows "verified", "sampled, not proven" or "not checked", with a banner under the answer. The text output marks them the same way. The checks are in `verify.py`. See the limits below for what `verified: true` means.
+Don't show a step or an answer to a learner as proven unless `verified` is true. For `"sampled"` and `"none"`, show a warning. The web page shows "verified", "checked at test points" or "not checked", each with a tooltip, and a banner under the answer. The text output says "sampled, not proven" and "NOT CHECKED". The checks are in `verify.py`. See the limits below for what `verified: true` means.
 
 `verified` covers the maths in `before` and `after`. It does not cover the wording of `explain`, with one exception: the "Add, Subtract, Multiply or Divide ... both sides" steps build the sentence and the exact check from the same number, so they can't disagree. Tests scan the other sentences for numbers that don't appear in the step.
 

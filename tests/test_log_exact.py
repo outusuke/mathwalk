@@ -16,7 +16,7 @@ QS = ["ln(x)=2", "ln(x+1)-ln(x)=1", "2log(x)=log(4x-3)", "log(x)+log(x-3)=log(4)
 
 
 def roots_of(s):
-    return [sp.sympify(p.split("=", 1)[1]) for p in s.answer.split("   or   ")] if s.answer != "No solution" else []
+    return [sp.sympify(p.split("=", 1)[1], locals={"e": sp.E}) for p in s.answer.split("   or   ")] if s.answer != "No solution" else []
 
 
 @pytest.mark.parametrize("q", QS)

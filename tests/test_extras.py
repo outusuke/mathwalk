@@ -59,12 +59,12 @@ def test_trig_out_of_range():
 
 # ---- log equations ----------------------------------------------------------------------
 def test_log_domain_and_extraneous():
-    s = ok("log(x)+log(x-3)=1", "3/2 + sqrt(9 + 4*E)/2", "log_equation")
+    s = ok("log(x)+log(x-3)=1", "3/2 + sqrt(9 + 4*e)/2", "log_equation")
     rules = [st.rule for st in s.steps]
     assert rules[0] == "log_domain" and "reject_extraneous" in rules and rules[-1] == "check"
 
 
-@pytest.mark.parametrize("q,a", [("ln(x)=2", "exp(2)"), ("2log(x)=log(4x-3)", "x = 1"), ("log(x)-log(x-3)=1", "E")])
+@pytest.mark.parametrize("q,a", [("ln(x)=2", "exp(2)"), ("2log(x)=log(4x-3)", "x = 1"), ("log(x)-log(x-3)=1", "e")])
 def test_log_more(q, a):
     ok(q, a, "log_equation")
 

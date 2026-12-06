@@ -24,6 +24,9 @@ class _StepPrinter(StrPrinter):
         var = self._print(expr.variables[0])
         return f"d/d{var}[{self._print(expr.expr)}]"
 
+    def _print_Exp1(self, expr):
+        return "e"      # the parser reads a bare e as Euler's number, so the text still round-trips
+
 
 # ---- decimal mode: numbers that were typed as decimals stay decimals (exact Rationals underneath) ----------------
 _DEC = contextvars.ContextVar("mathwalk_decimal_mode", default=False)

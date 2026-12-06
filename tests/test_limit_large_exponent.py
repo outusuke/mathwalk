@@ -7,7 +7,7 @@ CODE = "from mathwalk import solve; s = solve({!r}); print(s.answer)"
 
 
 @pytest.mark.parametrize("q, ans", [
-    ("lim x->oo (1+1/x)^x", "E"),
+    ("lim x->oo (1+1/x)^x", "e"),
     ("lim x->oo (1+2/x)^x", "exp(2)"),
     ("lim x->oo (x/(x+1))^x", "exp(-1)"),
 ])

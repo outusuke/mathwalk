@@ -27,14 +27,14 @@ def test_answer_matches_the_original_inequality(q):
     assert s.check == "exact" and s.verified and all(st.verified for st in s.steps), s.pretty()
     l, op, r = parse_inequality(q)
     text = s.answer.replace("   or   ", " or ")
-    env = {"E": sp.E, "sqrt": sp.sqrt, "pi": sp.pi}
+    env = {"e": sp.E, "sqrt": sp.sqrt, "pi": sp.pi}
     for k in range(-48, 97):                                       # -6 to 12 in steps of 1/8, exact rationals
         t = sp.Rational(k, 8)
         assert bool(eval(text, env, {"x": t})) == holds(l, op, r, t), (q, t, s.answer)
 
 
 def test_ln_answer_text():
-    assert solve("ln(x)<=1").answer == "x > 0 and x <= E"
+    assert solve("ln(x)<=1").answer == "x > 0 and x <= e"
     assert solve("sqrt(x)<2").answer == "x >= 0 and x < 4"
 
 

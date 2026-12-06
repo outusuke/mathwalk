@@ -17,7 +17,8 @@ input{flex:1;min-width:0;padding:14px;font-size:1.1rem;border:1px solid var(--li
 button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
 .ex{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px}
 .ex button{background:var(--card);color:var(--muted);border:1px solid var(--line);padding:6px 10px;font-size:.85rem}
-.ex .more{background:none;color:var(--accent);border-color:transparent}
+.ex .lbl{align-self:center;color:var(--muted);font-size:.85rem}
+.ex .more,.ex .clear{background:none;color:var(--accent);border-color:transparent}
 .keys{display:none;gap:6px;margin:10px 0 0;overflow-x:auto}
 .keys button{flex:1 0 auto;min-width:44px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:1.1rem}
 @media (pointer:coarse){.keys{display:flex}.ex button{padding:9px 12px;font-size:.9rem}}
@@ -123,6 +124,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
   </div>
   <div class="live" id="live" aria-hidden="true"></div>
   <div class="keys" id="keys" role="group" aria-label="Math symbols"></div>
+  <div class="ex recent" id="recent" hidden></div>
   <div class="ex" id="ex"></div>
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
   <div id="out" aria-live="polite"></div>
@@ -151,6 +153,17 @@ function drawExamples(){
   m.onclick = () => { allExamples = !allExamples; drawExamples(); }; ex.appendChild(m);
 }
 drawExamples();
+// the last few problems that solved, kept in this browser only
+function recent(){ try{ const r = JSON.parse(localStorage.getItem("recent") || "[]"); return Array.isArray(r) ? r.filter(x => typeof x === "string").slice(0, 6) : []; }catch(_){ return []; } }
+function remember(q){ try{ localStorage.setItem("recent", JSON.stringify([q, ...recent().filter(x => x !== q)].slice(0, 6))); }catch(_){} drawRecent(); }
+function drawRecent(){
+  const box = $("recent"), items = recent(); box.textContent = ""; box.hidden = !items.length; if(!items.length) return;
+  const l = document.createElement("span"); l.className = "lbl"; l.textContent = "Recent:"; box.appendChild(l);
+  items.forEach(e => { const b = document.createElement("button"); b.textContent = e; b.onclick = () => { $("q").value = e; solve(); }; box.appendChild(b); });
+  const c = document.createElement("button"); c.className = "clear"; c.textContent = "Clear";
+  c.onclick = () => { try{ localStorage.removeItem("recent"); }catch(_){} drawRecent(); }; box.appendChild(c);
+}
+drawRecent();
 // symbols that are awkward on a phone keyboard; the buttons keep the keyboard open and insert at the cursor
 ["^", "√(", "(", ")", "|", "π", "≤", "≥", "/"].forEach(k => { const b = document.createElement("button"); b.type = "button"; b.textContent = k;
   b.setAttribute("aria-label", "insert " + k);
@@ -448,6 +461,7 @@ async function solve(varName){
       }
       out.appendChild(c); return;
     }
+    remember(q);
     if(!d.detailed){ const c = card(); c.innerHTML = '<span class="note">No detailed steps for this type yet — answer only.</span>'; out.appendChild(c); }
     d.steps.forEach((s,i) => {
       const c = card("step"), h = document.createElement("div"); h.className = "n";

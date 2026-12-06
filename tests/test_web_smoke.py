@@ -381,3 +381,48 @@ def test_a_long_expression_scrolls_inside_the_preview_instead_of_widening_the_pa
     page.fill("#q", "+".join(f"{n}x^{n}" for n in range(2, 30)) + "=0")
     page.wait_for_timeout(300)
     assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+
+
+def recent_buttons(pg):
+    return pg.locator("#recent button:not(.clear)").all_inner_texts()
+
+
+def test_solved_problems_are_listed_as_recent_and_clicking_one_solves_it_again(page):
+    solve(page, "2x+3=11")
+    solve_again = lambda q: (page.fill("#q", q), page.click("#go"), page.wait_for_selector(".step"))
+    solve_again("x^2-5x+6=0")
+    assert recent_buttons(page) == ["x^2-5x+6=0", "2x+3=11"]
+    solve_again("2x+3=11")
+    assert recent_buttons(page) == ["2x+3=11", "x^2-5x+6=0"]
+    page.reload()
+    assert recent_buttons(page) == ["2x+3=11", "x^2-5x+6=0"]
+    page.click("#recent button:has-text('x^2-5x+6=0')")
+    page.wait_for_selector(".step")
+    assert page.input_value("#q") == "x^2-5x+6=0"
+    assert page.errors == []
+
+
+def test_recent_list_keeps_six_skips_failures_and_can_be_cleared(page):
+    page.goto(page.base)
+    assert page.locator("#recent").is_hidden()
+    for q in ["1+1", "2+2", "3+3", "4+4", "5+5", "6+6", "7+7"]:
+        page.fill("#q", q); page.click("#go"); page.wait_for_selector(".answer, .step")
+    page.fill("#q", "1/0"); page.click("#go"); page.wait_for_selector(".err")
+    assert recent_buttons(page) == ["7+7", "6+6", "5+5", "4+4", "3+3", "2+2"]
+    page.click("#recent .clear")
+    assert page.locator("#recent").is_hidden()
+    page.reload()
+    assert page.locator("#recent").is_hidden()
+
+
+def test_page_still_works_when_browser_storage_is_blocked_or_corrupt(page):
+    page.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}})")
+    solve(page, "2x+3=11")
+    assert page.locator("#recent").is_hidden() and page.errors == []
+    page.add_init_script("")
+    ctx = page.context
+    p2 = ctx.new_page(); p2.errors = []
+    p2.on("pageerror", lambda e: p2.errors.append(str(e)))
+    p2.add_init_script("try{localStorage.setItem('recent','{not json')}catch(e){}")
+    p2.goto(page.base)
+    assert p2.locator("#recent").is_hidden() and p2.errors == []

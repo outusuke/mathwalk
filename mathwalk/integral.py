@@ -134,6 +134,7 @@ class _Walker:
 
 def parse_integral(text: str):
     """-> (integrand_text, var or None, (lo, hi) or None)"""
+    text = re.sub(r"\binf(inity)?\b", "oo", text.replace("∞", "oo"), flags=re.I)
     body = INT_RE.sub("", text, count=1)
     lim = None
     m = _BOUNDS.match(body)

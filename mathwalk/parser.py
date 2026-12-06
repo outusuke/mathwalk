@@ -37,6 +37,8 @@ class ParseError(ValueError):
 
 
 def normalize(text: str) -> str:
+    if "≠" in text or "!=" in text:
+        raise ParseError("'not equal' is not supported. Solve the equation, then exclude that value yourself.")
     if "±" in text:
         raise ParseError("± stands for two equations. Solve the + case and the − case separately.")
     for k, v in _REPLACE.items():
@@ -83,6 +85,12 @@ def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
         raise ParseError(f"Could not parse {text!r}: {exc}") from exc
     if isinstance(out, (tuple, sp.Tuple)):
         raise ParseError(f"Could not parse {text!r}: write decimals with a point (2.5), not a comma")
+    odd = [s.name for s in out.free_symbols if not any(c.isalnum() for c in s.name)]
+    if odd:
+        raise ParseError(f"Could not parse {text!r}: unexpected {odd[0]!r}. Only equations and inequalities with "
+                         "=, <, >, <= and >= are supported.")
+    if evaluate and out.has(sp.zoo, sp.nan):
+        raise ParseError(f"{text.strip()!r} is undefined (for example a division by zero, ln(0) or ∞ − ∞).")
     return out
 
 

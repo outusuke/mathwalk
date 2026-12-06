@@ -107,7 +107,13 @@ def solve_trig_inequality(l, op, r, x, problem):
         f"Find where {name}({kind}) = {fmt(c)} on one period; the inequality can only change sign there."
         + (f" {name} is undefined at {fmt(arcs['poles'][0])}, so that angle is never included." if arcs["poles"] else ""),
         sp.Eq(fn(arg), c, evaluate=False), [sp.Eq(arg, q, evaluate=False) for q in roots],
-        all(V.is_zero(fn(q) - c) for q in roots)))
+        all(V.is_zero(fn(q) - c) for q in roots),
+        substeps=[sub(f"First pretend the inequality is an equation: where does {name}({kind}) equal {fmt(c)}? "
+                      "Those angles are the only places where the answer can switch between 'true' and 'false'.",
+                      rf"\{name}({sp.latex(arg)}) = {sp.latex(c)}"),
+                  sub("Look at ONE full turn of the unit circle (one period) and find every angle that works.",
+                      ", \\; ".join(rf"{sp.latex(arg)} = {sp.latex(q)}" for q in roots)),
+                  sub("These angles cut the circle into arcs. Next we test one angle inside each arc.")]))
     subs = []
     for p, q, t, sign in arcs["arcs"]:
         good = ((sign > 0) if op2 in (">", ">=") else (sign < 0))
@@ -123,7 +129,11 @@ def solve_trig_inequality(l, op, r, x, problem):
     with_n = (f"{kind} = {fmt(sp.expand(lo + P * k))}" if point else _interval(lo, hi, lo_open, hi_open, P * k))
     sol.steps.append(make_step(
         "add_periods", f"{name} repeats every {per_txt}, so add {per_txt}·{k} ({k} = any integer) to the angle.",
-        one_turn, with_n, V.is_zero(fn(u + P) - fn(u))))
+        one_turn, with_n, V.is_zero(fn(u + P) - fn(u)),
+        substeps=[sub(f"After one full turn around the unit circle ({per_txt}) we are back at the same point, so {name} has the same value again.",
+                      rf"\{name}(\theta + {sp.latex(P)}) = \{name}(\theta)"),
+                  sub(f"So every angle in our answer can be shifted by {per_txt}, {per_txt}·2, {per_txt}·3, ... and also backwards. "
+                      f"We write that as + {per_txt}·{k}, where {k} is any whole number (…, −2, −1, 0, 1, 2, …).")]))
 
     xlo, xhi, xlo_open, xhi_open = (lo - b) / a, (hi - b) / a, lo_open, hi_open
     Px = P / a

@@ -13,6 +13,7 @@ from . import verify as V
 from .parser import ParseError, parse
 from .walks import ineq_sign_walk, ineq_answer_frame, ineq_const_walk
 from .walkthrough import tex_frame
+from .teach import factor_subs
 
 R = sp.S.Reals
 _OPS = {"<": sp.Lt, "<=": sp.Le, ">": sp.Gt, ">=": sp.Ge}
@@ -153,7 +154,41 @@ def _finish(sol, ans_set, x):
     return sol
 
 
+def _is_poly_deg(e, x, lo):
+    try:
+        return sp.Poly(sp.expand(e), x).degree() >= lo
+    except sp.PolynomialError:
+        return False
+
+
 # ---------- linear ----------
+def _collect_subs(l, op, r, x):
+    out = []
+    try:
+        a1, b1 = (sp.Poly(l, x).all_coeffs() + [0])[:2] if sp.degree(l, x) == 1 else (0, l)
+        a2, b2 = (sp.Poly(r, x).all_coeffs() + [0])[:2] if sp.degree(r, x) == 1 else (0, r)
+        cur_l, cur_r = l, r
+        if a2 != 0:
+            verb, amt = ("Subtract", a2 * x) if a2 > 0 else ("Add", -a2 * x)
+            sgn = "-" if a2 > 0 else "+"
+            cur_l, cur_r = sp.expand(cur_l - a2 * x), sp.expand(cur_r - a2 * x)
+            out.append(sub(f"There are x-terms on both sides. {verb} {fmt(amt)} on BOTH sides so the right side has no x.",
+                           rf"{fmt_latex(l)} {sgn} {sp.latex(sp.Abs(a2) * x)} {_LATEX[op]} {fmt_latex(r)} {sgn} {sp.latex(sp.Abs(a2) * x)}"))
+            out.append(sub("Simplify both sides.", fmt_latex(_rel(cur_l, op, cur_r))))
+        const_l = sp.expand(cur_l).subs(x, 0)
+        if const_l != 0:
+            verb = "Subtract" if const_l > 0 else "Add"
+            sgn = "-" if const_l > 0 else "+"
+            new_l, new_r = sp.expand(cur_l - const_l), sp.expand(cur_r - const_l)
+            out.append(sub(f"{verb} {fmt(abs(const_l))} on BOTH sides to get the numbers away from the x-term.",
+                           rf"{fmt_latex(cur_l)} {sgn} {sp.latex(abs(const_l))} {_LATEX[op]} {fmt_latex(cur_r)} {sgn} {sp.latex(abs(const_l))}"))
+            out.append(sub("Simplify both sides.", fmt_latex(_rel(new_l, op, new_r))))
+        out.append(sub("Doing the same thing to both sides keeps the inequality true, and the sign stays the same for adding and subtracting."))
+    except SOFT_ERRORS + (ValueError, TypeError):
+        return []
+    return out
+
+
 def _solve_linear(l, op, r, x, truth, problem):
     sol = Solution(problem=problem, type="linear_inequality")
     a, b = sp.Poly(sp.expand(l - r), x).all_coeffs() if sp.degree(sp.expand(l - r), x) == 1 else (0, l - r)
@@ -167,7 +202,8 @@ def _solve_linear(l, op, r, x, truth, problem):
     mid = _rel(a * x, op, -b)
     if fmt(mid) != fmt(cur):
         s = make_step("collect_terms", "Move the x-terms to the left and the numbers to the right (do the opposite operation on both sides).",
-                      cur, mid, V.same_set(sp.solveset(mid, x, R), truth))
+                      cur, mid, V.same_set(sp.solveset(mid, x, R), truth),
+                      substeps=_collect_subs(l, op, r, x))
         sol.steps.append(s)
         cur = mid
     if a != 1:
@@ -175,11 +211,18 @@ def _solve_linear(l, op, r, x, truth, problem):
         end = _rel(x, new_op, -b / a)
         said, bal = balance(cur, end, "/", a)
         why = f"{said}."
-        subs = []
+        subs = [sub(f"The x is multiplied by {fmt(a)}. To undo a multiplication we divide, so divide BOTH sides by {fmt(a)}.",
+                    rf"\frac{{{sp.latex(a)}\,{x}}}{{{sp.latex(a)}}} {_LATEX[op]} \frac{{{sp.latex(-b)}}}{{{sp.latex(a)}}}")]
         if a < 0:
             why += " Dividing by a negative number flips the inequality sign."
-            subs = [sub(f"{fmt(a)} is negative, so '{op}' becomes '{new_op}'.",
-                        rf"{_LATEX[op]} \;\to\; {_LATEX[new_op]}")]
+            subs += [sub(f"Why does the sign flip? Try it with numbers: 2 < 5 is true. Multiply (or divide) both sides by a negative, "
+                         f"say −1: we get −2 and −5, and now −2 > −5. The order reversed.",
+                         r"2 < 5 \;\Rightarrow\; -2 > -5"),
+                     sub(f"{fmt(a)} is negative, so '{op}' becomes '{new_op}'.",
+                         rf"{_LATEX[op]} \;\to\; {_LATEX[new_op]}")]
+        else:
+            subs.append(sub(f"{fmt(a)} is positive, so the inequality sign stays the same ('{op}')."))
+        subs.append(sub(f"{fmt(-b)} ÷ {fmt(a)} = {fmt(-b / a)}, so we get {fmt(end)}.", fmt_latex(end)))
         sol.steps.append(make_step("divide_both_sides", why, cur, end,
                                    V.same_set(sp.solveset(end, x, R), truth) and bal, substeps=subs))
     return _finish(sol, truth, x)
@@ -203,7 +246,11 @@ def _solve_sign_table(l, op, r, x, truth, problem):
     cur = _rel(l, op, r)
     if r != 0:
         sol.steps.append(make_step("move_to_one_side", "Move everything to the left so the other side is 0.",
-                                   cur, _rel(f, op, 0), V.same_set(sp.solveset(_OPS[op](f, 0), x, R), truth)))
+                                   cur, _rel(f, op, 0), V.same_set(sp.solveset(_OPS[op](f, 0), x, R), truth),
+                                   substeps=[sub("We find where an expression is positive or negative, so we need it compared with 0. "
+                                                 f"Subtract ({fmt(r)}) from both sides.",
+                                                 rf"{fmt_latex(l)} - \left({fmt_latex(r)}\right) {_LATEX[op]} {fmt_latex(r)} - \left({fmt_latex(r)}\right)"),
+                                             sub("Combine like terms on the left. The right side is now 0.", fmt_latex(_rel(f, op, 0)))]))
     if den.has(x):
         # keep it uncancelled so the denominator zero stays visible
         fnum, fden = sp.factor(num), sp.factor(den)
@@ -215,7 +262,12 @@ def _solve_sign_table(l, op, r, x, truth, problem):
         fac_ok = sp.solveset(_OPS[op](fac, 0), x, R) == truth
     if fmt(fac) != fmt(f):
         sol.steps.append(make_step("factor", "Factor the expression; the sign can only change at its zeros.",
-                                   _rel(f, op, 0), _rel(fac, op, 0), fac_ok))
+                                   _rel(f, op, 0), _rel(fac, op, 0), fac_ok,
+                                   substeps=[sub("Why factor? A product or fraction can only switch between positive and negative "
+                                                 "at a factor that equals 0. Factors show us those places clearly.")]
+                                            + (factor_subs(sp.expand(num), x) if _is_poly_deg(num, x, 2) else [])
+                                            + ([sub(f"Do the same for the denominator: {fmt(den)} = {fmt(sp.factor(den))}.")]
+                                               if den.has(x) and _is_poly_deg(den, x, 1) and sp.factor(den) != den else [])))
     if dom != R:
         sol.steps.append(make_step("domain", f"The expression is only defined where {set_ineq_text(dom, x)}, "
                                    "so nothing outside that can be a solution.", _rel(fac, op, 0),
@@ -272,6 +324,9 @@ def _solve_sign_table(l, op, r, x, truth, problem):
             "The inequality is strict, so the endpoints are not included (round brackets).")
     sol.steps.append(make_step("write_answer", note, " ∪ ".join(set_interval_text(c) for c in chosen) or "no interval",
                                set_interval_text(result), result == truth,
+                               substeps=[sub("A round bracket ( ) means the end number is NOT included. A square bracket [ ] means it IS included. "
+                                             "∞ always gets a round bracket because it is not a real number."),
+                                         sub("The symbol ∪ (union) joins separate pieces: a number is a solution if it is in either piece.")],
                                walk=[ineq_answer_frame(result, note),
                                      tex_frame(set_ineq_text(result, x, latex=True), f"In inequality form: {set_ineq_text(result, x)}.")],
                                title="Write the answer"))

@@ -10,6 +10,7 @@ from .advanced import _inner
 from .inequality import set_ineq_text
 from . import trig_walks as TW
 from . import verify as V
+from .teach import check_subs, expand_subs, poly_solve_subs
 
 R = sp.S.Reals
 n = sp.Symbol("n", integer=True)
@@ -198,11 +199,15 @@ def _solve_trig_poly(eq, x, problem):
     sol = Solution(problem=problem, type="trig_equation")
     sol.steps.append(make_step("substitute", f"Everything is a polynomial in {fmt(t)}, so let u = {fmt(t)}.",
                                eq, _eq(g, 0), sp.simplify(g.subs(u, t) - f) == 0,
-                               substeps=[sub(f"u = {fmt(t)}")]))
+                               substeps=[sub(f"Notice that {fmt(t)} appears like an ordinary unknown (squares and such of it). Give it a short name: u = {fmt(t)}.",
+                                             rf"u = {sp.latex(t)}"),
+                                         sub(f"Replace every {fmt(t)} by u. The equation becomes an ordinary polynomial in u.", fmt_latex(_eq(g, 0))),
+                                         sub(f"Warning: u is just a stand-in for {fmt(t)}, so at the end we must go back to x.")]))
     u_ = sp.Symbol("u")
     shown = [_eq(u_, r_) for r_ in roots] if roots else "no real u"
     sol.steps.append(make_step("solve_for_u", "Solve this polynomial for u.",
-                               _eq(sp.factor(g), 0), shown, V.roots_are(_eq(g, 0), roots, u, R)))
+                               _eq(sp.factor(g), 0), shown, V.roots_are(_eq(g, 0), roots, u, R),
+                               substeps=poly_solve_subs(_eq(g, 0), u)))
     if not roots:
         sol.steps.append(make_step("no_real_u", "The polynomial has no real roots, so there is no solution.",
                                    "no real u", "no solution", V.has_no_solution(_eq(g, 0), u, R)))
@@ -364,7 +369,8 @@ def solve_log(eq, x, problem):
         cleared = _eq(sp.expand(lhs_new), exp_val)
         if fmt(cleared) != expo:
             sol.steps.append(make_step("expand", "Expand.", expo, cleared,
-                                       V.is_zero(merged_arg.expr - cleared.lhs, positive_logs=True) and cleared.rhs == exp_val))
+                                       V.is_zero(merged_arg.expr - cleared.lhs, positive_logs=True) and cleared.rhs == exp_val,
+                                       substeps=expand_subs(sp.sympify(merged_arg.expr), cleared.lhs)))
     cur = cleared
     try:
         cands, subs2 = _inner(cur, x)
@@ -395,7 +401,8 @@ def solve_log(eq, x, problem):
         exact = exact and V.is_zero(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), positive_logs=True)    # r is inside the domain
         chk.append(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}: {sp.N(l, 4)} = {sp.N(rr, 4)} {'✓' if mark else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.", eq,
-                               "   and   ".join(chk) or "no solutions", exact, check=V.sampled(agree)))
+                               "   and   ".join(chk) or "no solutions", exact, check=V.sampled(agree),
+                               substeps=check_subs(eq, x, good, approx=True)))
     sol.answer = "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "No solution"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(r)}" for r in good) or "No solution"
     if good:

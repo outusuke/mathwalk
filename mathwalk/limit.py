@@ -15,6 +15,16 @@ _AS = re.compile(r"^(.*?)\s+as\s+([a-zA-Z])\s*(?:->|→|=>)\s*(\S+)\s*$", re.I)
 _HEAD = re.compile(r"^[\s({]*([a-zA-Z])\s*(?:->|→|=>)\s*([^\s})]+)[\s})]*(.*)$")
 
 
+
+def _direct_subs(cur, x, a, v):
+    try:
+        shown = sp.latex(cur, symbol_names={x: r"\left(" + sp.latex(a) + r"\right)"})
+        return [sub(f"Replace every {fmt(x)} in the expression with {fmt(a)}.", shown),
+                sub(f"Now do the arithmetic. The result is {fmt(v)}.", rf"{shown} = {sp.latex(v)}")]
+    except SOFT_ERRORS:
+        return []
+
+
 def parse_limit(text: str):
     """-> (body, var, target_text, direction) with direction in {'+','-','+-'}."""
     t = LIM_RE.sub("", text.strip(), count=1).replace("→", "->").replace("∞", "oo")
@@ -141,7 +151,7 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
 
     def cas_fallback():
         sol.detailed = False
-        push("solve_with_cas", "No detailed steps available for this limit type yet; solved by computer algebra.",
+        push("solve_with_cas", "No detailed steps are available for this kind of limit yet, so the answer comes from computer algebra. Use a table of values (below) to see why it is true.",
              cur, _val(truth), "\\text{does not exist}" if truth is None else fmt_latex(truth),
              check=V.sampled(V.limit_agrees(cur, x, a, d, truth)))
         return finish(truth)
@@ -153,7 +163,8 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
     if v is not None and v.is_finite and truth is not None and sp.simplify(v - truth) == 0:
         push("direct_substitution", f"The function is continuous at {fmt(a)}, so just substitute x = {fmt(a)}.",
              cur, fmt(v), fmt_latex(v), sp.simplify(v - truth) == 0 if truth is not None else False,
-             subs=[sub(f"{fmt(cur)} at x = {fmt(a)} gives {fmt(v)}.")],
+             subs=[sub("A function with no breaks (no division by 0, no square root of a negative...) at this point has a limit "
+                       "equal to its value there, so plugging in is allowed.")] + _direct_subs(cur, x, a, v),
              walk=lambda bl, al: W.direct_walk(cur, x, a, v, bl, al, f"The function is continuous at {fmt(a)}, so just substitute x = {fmt(a)}."))
         return finish(v)
 
@@ -209,6 +220,8 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
                 if v is not None and v.is_finite:
                     push("direct_substitution", f"Now substitute x = {fmt(a)}.", cur, fmt(v), fmt_latex(v),
                          sp.simplify(v - truth) == 0 if truth is not None else False,
+                         subs=[sub("The common factor is gone, so the bottom is no longer 0 at this point. Substituting is allowed now.")]
+                              + _direct_subs(cur, x, a, v),
                          walk=lambda bl, al: W.direct_walk(cur, x, a, v, bl, al, f"Now substitute x = {fmt(a)}."))
                     return finish(v)
                 num, den = sp.fraction(sp.together(cur))
@@ -237,7 +250,11 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
                 push("lhopital", "Differentiate the top and the bottom separately.",
                      cur, fmt(Ratio(n2, d2)),
                      fmt_latex(Ratio(n2, d2)), bool(ok),
-                     subs=[sub(f"d/d{fmt(x)}[{fmt(num)}] = {fmt(n2)}"), sub(f"d/d{fmt(x)}[{fmt(den)}] = {fmt(d2)}")],
+                     subs=[sub("Differentiate the top and the bottom separately. Do NOT use the quotient rule: this is not the derivative of the whole fraction.",
+                               r"\\lim \\frac{f}{g} \\to \\lim \\frac{f'}{g'}"),
+                           sub(f"Top: d/d{fmt(x)}[{fmt(num)}] = {fmt(n2)}", rf"\\frac{{d}}{{d{sp.latex(x)}}}\\left[{sp.latex(num)}\\right] = {sp.latex(n2)}"),
+                           sub(f"Bottom: d/d{fmt(x)}[{fmt(den)}] = {fmt(d2)}", rf"\\frac{{d}}{{d{sp.latex(x)}}}\\left[{sp.latex(den)}\\right] = {sp.latex(d2)}"),
+                           sub("Write the new fraction (top′ over bottom′) and try substituting again.")],
                      walk=lambda bl, al: W.lhopital_walk(num, den, n2, d2, x, bl, al, "Apply L'Hôpital's rule."))
                 cur, num, den = new, *sp.fraction(sp.together(new))
                 v = _sub_at(cur, x, a) if not at_inf else None
@@ -253,6 +270,8 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
                     why = f"Substitute x = {fmt(a)}." if not at_inf else "Now the limit can be read off directly."
                     push("direct_substitution", why, cur, fmt(v), fmt_latex(v),
                          bool(truth is not None and sp.simplify(v - truth) == 0) if v.is_finite else v == truth,
+                         subs=(_direct_subs(cur, x, a, v) if not at_inf else
+                               [sub("As x grows without bound, every term with x in the denominator shrinks to 0, so we can read the limit off.")]),
                          walk=(lambda bl, al: W.direct_walk(cur, x, a, v, bl, al, why)) if not at_inf else None)
                     return finish(v)
                 ln, ld = lim_of(num), lim_of(den)
@@ -281,7 +300,12 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
                      cur, "the sides agree" if sub_t else "the sides disagree, so the limit does not exist",
                      r"\text{the sides agree}" if sub_t else r"\text{the sides disagree, so the limit does not exist}",
                      sub_t == (r == l or (r.is_finite and l.is_finite and bool(sp.simplify(r - l) == 0))),
-                     bf_txt=f"{fmt(r)} vs {fmt(l)}", bf_ltx=f"{fmt_latex(r)}\\ \\text{{vs}}\\ {fmt_latex(l)}")
+                     bf_txt=f"{fmt(r)} vs {fmt(l)}", bf_ltx=f"{fmt_latex(r)}\\ \\text{{vs}}\\ {fmt_latex(l)}",
+                     subs=[sub("A two-sided limit asks what value the function approaches as x comes close to the point from BOTH sides."),
+                           sub(f"From the right (x slightly bigger than {fmt(a)}) the function goes to {fmt(r).replace("oo", "∞")}.", rf"\lim_{{x\to {sp.latex(a)}^+}} = {fmt_latex(r)}"),
+                           sub(f"From the left (x slightly smaller than {fmt(a)}) the function goes to {fmt(l).replace("oo", "∞")}.", rf"\lim_{{x\to {sp.latex(a)}^-}} = {fmt_latex(l)}"),
+                           sub("If the two sides go to the same value, that is the limit. If they go to different values, "
+                               "the two-sided limit does not exist.")])
             return finish(val)
 
     # 6) fallback ---------------------------------------------------------------

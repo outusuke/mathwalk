@@ -139,7 +139,7 @@ _APPROX = re.compile(r"\s*≈\s*(-?[\d.]+)\s*$")          # optional trailing '�
 _REL = re.compile(r"(≠|≤|≥|<=|>=|=|<|>)")
 _REL_TEX = {"=": "=", "≠": r"\neq", "≤": r"\le", "≥": r"\ge", "<=": r"\le", ">=": r"\ge", "<": "<", ">": ">"}
 _SYM_TEX = {"≠": r"\neq", "≈": r"\approx", "≤": r"\le", "≥": r"\ge", "∪": r"\cup", "∞": r"\infty", "✓": r"\checkmark",
-            "→": r"\to", "−": "-", "π": r"\pi", "θ": r"\theta", "·": r"\cdot", "×": r"\times", "±": r"\pm"}
+            "→": r"\to", "−": "-", "π": r"\pi", "θ": r"\theta", "·": r"\cdot", "×": r"\times", "±": r"\pm", "²": "^{2}", "³": "^{3}"}
 
 
 def _as_text(s: str) -> str:

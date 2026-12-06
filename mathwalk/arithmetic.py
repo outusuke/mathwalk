@@ -266,6 +266,41 @@ def _decimal_substeps(kind, ops, value):
     return out
 
 
+def _sqrt_subs(n: int):
+    r = math.isqrt(n)
+    if r * r == n:
+        return [sub(f"The square root of {n} is the number that gives {n} when multiplied by itself.", rf"\sqrt{{{n}}}"),
+                sub(f"Try it: {r} × {r} = {n}, so the square root is {r}.", rf"{r}\cdot {r} = {n} \;\Rightarrow\; \sqrt{{{n}}} = {r}")]
+    k = 1
+    for cand in range(r, 1, -1):
+        if n % (cand * cand) == 0:
+            k = cand
+            break
+    if k == 1:
+        return [sub(f"No perfect square (4, 9, 16, 25, ...) divides {n}, so √{n} cannot be simplified. It stays as √{n}.")]
+    m = n // (k * k)
+    return [sub("To simplify a root, look for a perfect square (4, 9, 16, 25, 36, ...) that divides the number.",
+                rf"\sqrt{{{n}}}"),
+            sub(f"The biggest perfect square that divides {n} is {k * k} = {k}², because {n} = {k * k} × {m}.",
+                rf"\sqrt{{{n}}} = \sqrt{{{k * k}\cdot {m}}}"),
+            sub("A root of a product is the product of the roots: √(a·b) = √a · √b.",
+                rf"\sqrt{{{k * k}\cdot {m}}} = \sqrt{{{k * k}}}\cdot\sqrt{{{m}}}"),
+            sub(f"√{k * k} = {k}, so we can take {k} outside the root. √{m} stays.",
+                rf"{k}\sqrt{{{m}}}")]
+
+
+def _chain_add_subs(args):
+    out = [sub("There are only additions and subtractions here, so work from left to right, two numbers at a time.")]
+    run = int(args[0])
+    for a in args[1:]:
+        a = int(a)
+        new = run + a
+        op = f"{run} + {a}" if a >= 0 else f"{run} − {abs(a)}"
+        out.append(sub(f"{op} = {new}", rf"{run} {'+' if a >= 0 else '-'} {abs(a)} = {new}"))
+        run = new
+    return out
+
+
 def _substeps(node, value):
     args = _signed_args(node)
     dec = _decimal_op(node, args)
@@ -280,6 +315,10 @@ def _substeps(node, value):
         return _power(int(args[0]), int(args[1]))
     if node.func == sp.factorial and args[0].is_Integer and 3 <= args[0] <= 10:
         return _factorial(int(args[0]))
+    if node.is_Pow and node.exp == sp.Rational(1, 2) and node.base.is_Integer and node.base > 0:
+        return _sqrt_subs(int(node.base))
+    if node.is_Add and len(args) >= 3 and all(a.is_Integer for a in args):
+        return _chain_add_subs(args)
     if all(a.is_Rational for a in args) and any(not a.is_Integer for a in args):
         if node.is_Add:
             return _fraction_add(args, value)

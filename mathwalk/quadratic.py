@@ -70,7 +70,7 @@ def _factor_substeps(a, b, c, x, D):
         if pair:
             p, q = pair
             prod = sp.Mul(x + p, x + q, evaluate=False)
-            out.append(sub(f"The numbers are {p} and {q}, so x² + ({b})x + ({c}) = (x + ({p}))(x + ({q})).",
+            out.append(sub(f"The numbers are {p} and {q}, so {fmt(x)}² + ({b}){fmt(x)} + ({c}) = ({fmt(x)} + ({p}))({fmt(x)} + ({q})).",
                            f"{fmt_latex(x**2 + b*x + c)} = {sp.latex(prod)}"))
         return out
     out.append(sub(f"a ≠ 1, so use the a·c method: find two numbers that multiply to a·c = {a}·{c} = {ac} "

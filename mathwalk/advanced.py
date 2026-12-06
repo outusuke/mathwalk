@@ -7,6 +7,11 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import solve_linear
 from .quadratic import solve_quadratic
 from . import verify as V
+from .teach import exp_same_base_subs, exp_take_log_subs, expand_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
+
+
+def _par(e):
+    return r"\left(" + sp.latex(e) + r"\right)"
 
 
 def _eq(l, r):
@@ -67,7 +72,8 @@ def _check_step(sol, orig, x, roots):
             agree = False
         parts.append(f"{x} = {fmt(r)}: {fmt(l)} = {fmt(rr)} {'✓' if exact else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.",
-                               orig, "   and   ".join(parts) or "no candidates", agree))
+                               orig, "   and   ".join(parts) or "no candidates", agree,
+                               substeps=check_subs(orig, x, roots, approx=True)))
 
 
 def _keep_real(sol, x, roots):
@@ -91,13 +97,17 @@ def solve_rational(eq, x, problem):
             "restrictions", "A denominator can't be 0, so find the values x is not allowed to take.",
             eq, f"{x} ≠ {', '.join(fmt(b) for b in bad)}",
             V.same_set(sp.Union(*[sp.solveset(d, x, V.CX) for d in dens]), sp.FiniteSet(*bad)),
-            substeps=[sub(f"Set the denominator {fmt(lcd)} = 0 and solve.")]))
+            substeps=[sub("You can never divide by 0, so any x that makes a denominator 0 is forbidden.",),
+                      sub(f"Set the denominator {fmt(lcd)} = 0 and solve to find the forbidden values.", rf"{sp.latex(lcd)} = 0"),
+                      sub("Forbidden: " + ", ".join(f"{x} = {fmt(b)}" for b in bad) + ". Remember them for the end.")]))
     new = _eq(sp.expand(sp.cancel(eq.lhs * lcd)), sp.expand(sp.cancel(eq.rhs * lcd)))
     said, bal = balance(eq, new, "*", lcd)
     sol.steps.append(make_step(
         "clear_denominators", f"{said} to clear the fractions.", eq, new,
         set(sp.solve(new, x)) - set(bad) == set(sp.solve(eq, x)) and bal,
-        substeps=[sub("Every fraction cancels with the denominator you multiplied by.")]))
+        substeps=[sub(f"Multiply EVERY term on both sides by {fmt(lcd)}, the smallest expression that all denominators divide into.",
+                      rf"{fmt_latex(eq.lhs)} \cdot {_par(lcd)} = {fmt_latex(eq.rhs)} \cdot {_par(lcd)}"),
+                  sub("Each fraction now cancels with its denominator, so no fractions remain.", fmt_latex(new))]))
     roots, subs = _inner(new, x)
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", new,
                                "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
@@ -128,11 +138,18 @@ def solve_radical(eq, x, problem):
         return None
     iso = _eq(rad, sp.expand(-rest / a))
     if iso != eq:
-        sol.steps.append(make_step("isolate_radical", "Get the square root alone on one side.", eq, iso, V.equiv(eq, iso, x, V.R)))
+        sol.steps.append(make_step("isolate_radical", "Get the square root alone on one side.", eq, iso, V.equiv(eq, iso, x, V.R),
+                                   substeps=[sub("Squaring only removes a root cleanly when the root is alone, so first move everything else to the other side "
+                                                 "(opposite operation on both sides).", fmt_latex(iso))]))
     sq = _eq(sp.expand(rad.base), sp.expand(iso.rhs ** 2))
     sol.steps.append(make_step(
         "square_both_sides", "Square both sides to remove the square root.", iso, sq, V.implies(iso, sq, x, V.R),
-        substeps=[sub("Squaring can add fake solutions, so we must check at the end.")]))
+        substeps=[sub("Squaring undoes a square root: (√A)² = A. Square the WHOLE of each side.", r"\left(\sqrt{A}\right)^2 = A"),
+                  sub(f"Left side: ({fmt(rad)})² = {fmt(sp.expand(rad.base))}.",
+                      rf"\left({sp.latex(rad)}\right)^2 = {sp.latex(sp.expand(rad.base))}"),
+                  sub(f"Right side: ({fmt(iso.rhs)})² = {fmt(sp.expand(iso.rhs ** 2))}. Remember to multiply out the whole bracket, not square each term.",
+                      rf"\left({sp.latex(iso.rhs)}\right)^2 = {sp.latex(sp.expand(iso.rhs ** 2))}"),
+                  sub("Warning: squaring can create fake solutions (for example −2 ≠ 2 but (−2)² = 2²). So we MUST check every answer at the end.")]))
     roots, subs = _inner(sq, x)
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", sq,
                                "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
@@ -214,14 +231,18 @@ def solve_exponential(eq, x, problem):
     p = pw[0]
     pbase, pexp = (sp.E, p.args[0]) if isinstance(p, sp.exp) else (p.base, p.exp)
     f = eq.lhs - eq.rhs
-    c = sp.expand(f).coeff(p)
-    k = sp.expand(f - c * p)
-    if c == 0 or c.has(x) or k.has(x):
+    d_ = sp.Dummy("p")  # expand would turn 3^(x+1) into 3*3^x
+    g_ = sp.expand(f.xreplace({p: d_}))
+    c = g_.coeff(d_)
+    k = sp.expand(g_ - c * d_)
+    if c == 0 or c.has(x) or k.has(x) or k.has(d_):
         return None
     cur = eq
     iso = _eq(p, -k / c)
     if iso != eq:
-        sol.steps.append(make_step("isolate_power", "Get the power with x in the exponent alone.", eq, iso, V.equiv(eq, iso, x, V.R)))
+        sol.steps.append(make_step("isolate_power", "Get the power with x in the exponent alone.", eq, iso, V.equiv(eq, iso, x, V.R),
+                                   substeps=[sub("To compare powers we first need the power on its own: move the other terms across and divide by the "
+                                                 "number multiplying the power (opposite operation on both sides).", fmt_latex(iso))]))
         cur = iso
     b, rhs = pbase, iso.rhs
     if rhs <= 0:
@@ -232,14 +253,16 @@ def solve_exponential(eq, x, problem):
     if n.is_Rational:
         new = _eq(pexp, n)
         sol.steps.append(make_step("same_base", f"Write {fmt(rhs)} as a power of {fmt(b)}, then set the exponents equal.",
-                                   cur, new, V.equiv(cur, new, x, V.R), substeps=[sub(f"{fmt(rhs)} = {fmt(b)}^{fmt(n)}")]))
+                                   cur, new, V.equiv(cur, new, x, V.R), substeps=exp_same_base_subs(rhs, b, n, pexp, x)))
     else:
         new = _eq(pexp, sp.log(rhs) / sp.log(b))
         sol.steps.append(make_step("take_log", f"Take the logarithm of both sides to bring the exponent down.",
-                                   cur, new, V.equiv(cur, new, x, V.R), substeps=[sub("log(aᵇ) = b·log(a)")]))
+                                   cur, new, V.equiv(cur, new, x, V.R), substeps=exp_take_log_subs(rhs, b, pexp, x)))
     roots, subs = _inner(new, x)
     sol.steps.append(make_step("solve_exponent", "Solve for x.", new, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
-                               V.roots_are(new, roots, x), substeps=subs))
+                               V.roots_are(new, roots, x), substeps=subs or solve_case_subs(new, x, roots, subs) or
+                               [sub(f"Solve this ordinary equation for {x} the usual way (undo each operation on both sides).",
+                                    fmt_latex(new))]))
     _check_step(sol, eq, x, roots)
     sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
     return _finish(sol, eq, x, roots)
@@ -269,13 +292,15 @@ def solve_abs(eq, x, problem):
     e1, e2 = _eq(inner, v), _eq(inner, -v)
     sol.steps.append(make_step("split_abs", "|A| = b means A = b or A = −b. Split into two equations.", cur,
                                [e1, e2] if v != 0 else e1,
-                               V.equiv(cur, [e1, e2] if v != 0 else e1, x, V.R)))
+                               V.equiv(cur, [e1, e2] if v != 0 else e1, x, V.R),
+                               substeps=two_cases_subs(inner, v, x) if v != 0 else
+                               [sub("The only number whose distance from 0 is 0 is 0 itself, so A = 0: just one equation.")]))
     roots = []
     for e in ([e1, e2] if v != 0 else [e1]):
         r, subs = _inner(e, x)
         roots += r
         sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
-                                   V.roots_are(e, r, x), substeps=subs))
+                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
     roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: (sp.re(sp.N(r)), sp.im(sp.N(r)))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots)
@@ -292,11 +317,12 @@ def solve_polynomial(eq, x, problem):
     fac = sp.factor(poly)
     if fac.is_Mul or fac.is_Pow:
         new = _eq(fac, 0)
-        sol.steps.append(make_step("factor", "Factor the polynomial.", cur, new, V.equiv(cur, new, x)))
+        sol.steps.append(make_step("factor", "Factor the polynomial.", cur, new, V.equiv(cur, new, x),
+                                   substeps=factor_subs(poly, x)))
         facs = [b for b, _ in sp.factor_list(poly)[1]]
         cases = [_eq(b, 0) for b in facs]
         sol.steps.append(make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.", new, cases,
-                                   V.equiv(new, cases, x)))
+                                   V.equiv(new, cases, x), substeps=zero_product_subs(facs, x)))
     else:
         cases = [_eq(fac, 0)]
     roots = []
@@ -312,7 +338,7 @@ def solve_polynomial(eq, x, problem):
             why = "This factor does not split further. Its roots have an exact closed form."
         roots += r
         sol.steps.append(make_step("solve_case", why, e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
-                                   V.roots_are(e, r, x), substeps=subs))
+                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
     roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots, how="complex")

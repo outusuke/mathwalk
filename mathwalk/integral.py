@@ -36,6 +36,65 @@ def _IL(f, v):
     return rf"\int {sp.latex(_disp(f))}\,d{sp.latex(_disp(v))}"
 
 
+_FORMULAS = {
+    "ConstantRule": ("The integral of a constant c is c·x, because the derivative of c·x is c.", r"\int c\,dx = c\,x + C"),
+    "ExpRule": ("The exponential function is its own derivative, so e^x integrates to e^x "
+                "(for another base a: ∫ aˣ dx = aˣ / ln a).", r"\int e^{x}\,dx = e^{x} + C"),
+    "SinRule": ("The derivative of cos x is −sin x, so the antiderivative of sin x is −cos x.", r"\int \sin x\,dx = -\cos x + C"),
+    "CosRule": ("The derivative of sin x is cos x, so the antiderivative of cos x is sin x.", r"\int \cos x\,dx = \sin x + C"),
+    "Sec2Rule": ("The derivative of tan x is sec² x.", r"\int \sec^2 x\,dx = \tan x + C"),
+    "Csc2Rule": ("The derivative of cot x is −csc² x.", r"\int \csc^2 x\,dx = -\cot x + C"),
+    "SecTanRule": ("The derivative of sec x is sec x·tan x.", r"\int \sec x\tan x\,dx = \sec x + C"),
+    "CscCotRule": ("The derivative of csc x is −csc x·cot x.", r"\int \csc x\cot x\,dx = -\csc x + C"),
+    "ReciprocalRule": ("The derivative of ln|x| is 1/x.", r"\int \frac{1}{x}\,dx = \ln|x| + C"),
+    "ArctanRule": ("The derivative of arctan x is 1/(1 + x²).", r"\int \frac{1}{1+x^2}\,dx = \arctan x + C"),
+    "ArcsinRule": ("The derivative of arcsin x is 1/√(1 − x²).", r"\int \frac{1}{\sqrt{1-x^2}}\,dx = \arcsin x + C"),
+    "SinhRule": ("The derivative of cosh x is sinh x.", r"\int \sinh x\,dx = \cosh x + C"),
+    "CoshRule": ("The derivative of sinh x is cosh x.", r"\int \cosh x\,dx = \sinh x + C"),
+}
+
+
+_NAMES = {"ExpRule": "∫ eˣ dx = eˣ", "SinRule": "∫ sin x dx = −cos x", "CosRule": "∫ cos x dx = sin x",
+          "Sec2Rule": "∫ sec² x dx = tan x", "Csc2Rule": "∫ csc² x dx = −cot x", "SecTanRule": "∫ sec x tan x dx = sec x",
+          "CscCotRule": "∫ csc x cot x dx = −csc x", "ReciprocalRule": "∫ 1/x dx = ln|x|",
+          "ArctanRule": "∫ 1/(1+x²) dx = arctan x", "ArcsinRule": "∫ 1/√(1−x²) dx = arcsin x",
+          "SinhRule": "∫ sinh x dx = cosh x", "CoshRule": "∫ cosh x dx = sinh x"}
+
+
+def _leaf_subs(rname, f, v, F):
+    out = []
+    try:
+        text, tex = _FORMULAS.get(rname, ("This is one of the basic integrals from the table of standard integrals.", ""))
+        out.append(sub("Ask the question backwards: which function has " + fmt(_disp(f)) + " as its derivative? " + text, tex))
+        out.append(sub(f"For our integrand, the answer is {fmt(_disp(F))} (the + C is added once, at the very end).",
+                       rf"{_IL(f, v)} = {sp.latex(_disp(F))}"))
+        d = sp.diff(F, v)
+        out.append(sub(f"Quick proof: differentiate {fmt(_disp(F))} and you get {fmt(_disp(d))}, the integrand we started with.",
+                       rf"\frac{{d}}{{d{sp.latex(_disp(v))}}}\left[{sp.latex(_disp(F))}\right] = {sp.latex(_disp(d))}"))
+    except SOFT_ERRORS:
+        return []
+    return out
+
+
+def _rewrite_hint(f, g, v):
+    try:
+        if f.has(sp.sin) and f.is_Pow and f.exp == 2:
+            return "Use the half-angle identity sin²x = (1 − cos 2x) / 2, because sin² cannot be integrated directly."
+        if f.has(sp.cos) and f.is_Pow and f.exp == 2:
+            return "Use the half-angle identity cos²x = (1 + cos 2x) / 2, because cos² cannot be integrated directly."
+        if f.has(sp.tan) and f.is_Pow and f.exp == 2:
+            return "Use tan²x = sec²x − 1, because sec² has a known integral."
+        if sp.simplify(sp.expand(f) - g) == 0 and sp.expand(f) != f:
+            return "Multiply out the brackets so the integrand becomes a sum of simple terms."
+        if sp.simplify(sp.apart(f, v) - g) == 0 and sp.apart(f, v) != f:
+            return "Split the fraction into simpler fractions (partial fractions) that we can integrate one by one."
+        if sp.simplify(sp.cancel(f) - g) == 0:
+            return "Cancel common factors from the fraction."
+    except SOFT_ERRORS:
+        pass
+    return "Rewrite it without changing its value, so that it matches an integral we know how to do."
+
+
 class _Walker:
     def __init__(self):
         self.steps: list[Step] = []
@@ -57,14 +116,22 @@ class _Walker:
             parts = [s.integrand for s in r.substeps]
             self.add("sum_rule", "The integral of a sum is the sum of the integrals: split it term by term.",
                      b, " + ".join(_I(p, v) for p in parts), bl, " + ".join(_IL(p, v) for p in parts),
-                     ok=same_expr(f, sp.Add(*parts)))
+                     ok=same_expr(f, sp.Add(*parts)),
+                     substeps=[sub("Integrating is linear: ∫ (A + B) dx = ∫ A dx + ∫ B dx. Each term is integrated on its own.",
+                                   r"\int (A+B)\,dx = \int A\,dx + \int B\,dx")]
+                              + [sub(f"Term {i}: {fmt(_disp(p))}", _IL(p, v)) for i, p in enumerate(parts, 1)]
+                              + [sub(f"We now solve these {len(parts)} small integrals one at a time.")])
             for s in r.substeps:
                 self.emit(s)
         elif n == "ConstantTimesRule":
             self.add("constant_multiple", f"Pull the constant {fmt(_disp(r.constant))} out of the integral.",
                      b, f"{fmt(_disp(r.constant))} · {_I(r.other, v)}",
                      bl, rf"{sp.latex(_disp(r.constant))}\cdot {_IL(r.other, v)}",
-                     ok=same_expr(f, r.constant * r.other))
+                     ok=same_expr(f, r.constant * r.other),
+                     substeps=[sub("A constant factor does not affect integration: it can wait outside and multiply the answer at the end. "
+                                   "(The derivative of k·F is k·F′, so k·∫f works.)", r"\int k\,f(x)\,dx = k\int f(x)\,dx"),
+                               sub(f"Here k = {fmt(_disp(r.constant))} and f = {fmt(_disp(r.other))}.",
+                                   rf"{_IL(f, v)} = {sp.latex(_disp(r.constant))}\cdot {_IL(r.other, v)}")])
             self.emit(r.substep, f_in=r.other)
         elif n == "ConstantRule":
             self._leaf("constant_rule", "The integral of a constant c is c·x.", r)
@@ -104,17 +171,22 @@ class _Walker:
             res = Fu.subs(r.u_var, uf)
             self.add("back_substitute", f"Substitute back u = {fmt(uf)}.", fmt(_disp(Fu)), fmt(res),
                      sp.latex(_disp(Fu)), sp.latex(res), self._d(res, f, v),
-                     walk=back_walk(_disp(Fu), r.u_var, _disp(uf), res))
+                     walk=back_walk(_disp(Fu), r.u_var, _disp(uf), res),
+                     substeps=[sub(f"We introduced u as a helper. The original problem is in {fmt(v)}, so the answer must be too."),
+                               sub(f"Replace every u by {fmt(_disp(uf))}.", rf"u = {sp.latex(_disp(uf))} \;\Rightarrow\; {sp.latex(res)}")])
         elif n == "RewriteRule":
             self.add("rewrite", "Rewrite the integrand into an easier form.", b, _I(r.rewritten, v), bl, _IL(r.rewritten, v),
-                     ok=same_expr(f, r.rewritten))
+                     ok=same_expr(f, r.rewritten),
+                     substeps=[sub(_rewrite_hint(f, r.rewritten, v)),
+                               sub("Both forms have exactly the same value; only the look changed.",
+                                   rf"{sp.latex(_disp(f))} = {sp.latex(_disp(r.rewritten))}")])
             self.emit(r.substep, f_in=r.rewritten)
         elif hasattr(r, "substep") and r.substep is not None and type(r.substep).__name__ != "NoneType":
             self.add("method", f"Use the {n.replace('Rule', '')} method.", b, _I(r.substep.integrand, v), bl, _IL(r.substep.integrand, v),
                      ok=same_expr(f, r.substep.integrand))
             self.emit(r.substep)
         else:
-            self._leaf("standard_integral", f"Standard integral ({n.replace('Rule', '')}).", r)
+            self._leaf("standard_integral", f"Standard integral from the table: {_NAMES.get(n, n.replace('Rule', ''))}.", r)
 
     def _d(self, F, f, v):
         try:
@@ -129,7 +201,8 @@ class _Walker:
         F = sp.integrate(f, v)
         bl, al = _IL(f, v), sp.latex(_disp(F))
         self.add(rule, why, _I(f, v), fmt(_disp(F)), bl, al, self._d(F, f, v),
-                 walk=walk(_disp(F), bl, al) if walk else None)
+                 walk=walk(_disp(F), bl, al) if walk else None,
+                 substeps=None if walk else _leaf_subs(type(r).__name__, f, v, F))
 
 
 def parse_integral(text: str):
@@ -253,10 +326,20 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
             s.fail()
     if len(sol.steps) > 1:
         sol.steps.append(Step("combine", "Put the pieces together (and simplify).", _I(expr, x), fmt(Fs),
-                              _IL(expr, x), sp.latex(Fs), ok))
+                              _IL(expr, x), sp.latex(Fs), ok,
+                              substeps=[sub("Every small integral has been solved above. Replace each integral by its answer and add them up."),
+                                        sub("Tidy up: combine like terms and simplify.", sp.latex(Fs)),
+                                        sub("Finally add + C. Many functions share the same derivative because "
+                                            "the derivative of a constant is 0, so C stands for any constant.",
+                                            sp.latex(Fs) + " + C")]))
     sol.steps.append(Step("check_by_derivative", "Check: differentiate the result; you must get the original integrand back.",
                           f"d/d{fmt(x)}[{fmt(Fs)}]", fmt(sp.diff(F, x)) + ("   ✓" if ok else ""),
-                          rf"\frac{{d}}{{d{sp.latex(x)}}}\left[{sp.latex(Fs)}\right]", sp.latex(sp.diff(F, x)), ok))
+                          rf"\frac{{d}}{{d{sp.latex(x)}}}\left[{sp.latex(Fs)}\right]", sp.latex(sp.diff(F, x)), ok,
+                          substeps=[sub("Integrating and differentiating undo each other, so differentiating our answer should bring back the original function."),
+                                    sub(f"Differentiate {fmt(Fs)}. (The + C disappears, since the derivative of a constant is 0.)",
+                                        rf"\frac{{d}}{{d{sp.latex(x)}}}\left[{sp.latex(Fs)}\right] = {sp.latex(sp.diff(F, x))}"),
+                                    sub(f"Compare with the original integrand {fmt(expr)}: " + ("they are the same ✓" if ok else "they differ ✗"),
+                                        rf"{sp.latex(sp.diff(F, x))} = {sp.latex(expr)}")]))
     if limits:
         lo, hi = limits
         Fhi, Flo = _at(Fs, x, hi), _at(Fs, x, lo)

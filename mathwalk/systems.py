@@ -9,6 +9,7 @@ from sympy import Rational as Q
 from .models import Solution, Step, fmt, fmt_latex, sub, plain_to_latex
 from .parser import parse_equation
 from . import walks
+from .teach import linear_solve_subs, plug_in_subs, isolate_subs
 
 
 def split_system(text: str):
@@ -140,7 +141,8 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         cv, cu = (ai, bi) if v == x else (bi, ai)
         expr = (ci - cu * u) / cv
         sol.steps.append(_step("isolate_variable", f"Solve equation {i+1} for {fmt(v)} (its coefficient is {fmt(cv)}, so no fractions appear).",
-                               std[i], _eq(v, expr), V.lin_equiv([std[i]], [_eq(v, expr)], syms)))
+                               std[i], _eq(v, expr), V.lin_equiv([std[i]], [_eq(v, expr)], syms),
+                               substeps=isolate_subs(std[i], v, expr, i + 1)))
         aj, bj, cj = (a2, b2, c2) if i == 0 else (a1, b1, c1)
         cvj, cuj = (aj, bj) if v == x else (bj, aj)
         subd = _eq(cvj * expr + cuj * u, cj)
@@ -154,12 +156,14 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
                                    V.lin_equiv([subd], [simp], syms)))
         uval = sp.solve(sp.Eq(subd.lhs, subd.rhs), u)[0]
         sol.steps.append(_step("solve_one_variable", f"Solve for {fmt(u)}.", simp, _eq(u, uval),
-                               V.lin_equiv([simp], [_eq(u, uval)], syms) and (tv is None or uval == (tv[0] if u == x else tv[1]))))
+                               V.lin_equiv([simp], [_eq(u, uval)], syms) and (tv is None or uval == (tv[0] if u == x else tv[1])),
+                               substeps=linear_solve_subs(simp, u)))
         vval = sp.simplify(expr.subs(u, uval))
         sol.steps.append(_step("back_substitute", f"Put {fmt(u)} = {fmt(uval)} back into {fmt(v)} = {fmt(expr)}.",
                                _eq(v, expr.subs(u, sp.UnevaluatedExpr(uval))), _eq(v, vval),
                                V.lin_equiv([_eq(v, expr.subs(u, sp.UnevaluatedExpr(uval)))], [_eq(v, vval)], syms)
-                               and (tv is None or vval == (tv[0] if v == x else tv[1]))))
+                               and (tv is None or vval == (tv[0] if v == x else tv[1])),
+                               substeps=plug_in_subs(v, expr, u, uval, vval)))
     else:
         # elimination: remove the variable that appears in both equations
         e_var, o_var = (x, y) if a1 != 0 and a2 != 0 else (y, x)
@@ -199,17 +203,21 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
             oval = rhs / osum_coef
             sol.steps.append(_step("solve_one_variable", f"Divide by {fmt(osum_coef)} to find {fmt(o_var)}.", added, _eq(o_var, oval),
                                    V.lin_equiv([added], [_eq(o_var, oval)], syms)
-                                   and (tv is None or oval == (tv[0] if o_var == x else tv[1]))))
+                                   and (tv is None or oval == (tv[0] if o_var == x else tv[1])),
+                                   substeps=linear_solve_subs(added, o_var)))
             ai, bi = (a1, b1)
             ei = a1 if e_var == x else b1
             oi = b1 if e_var == x else a1
             back = _eq(ei * e_var + oi * oval, c1)
             sol.steps.append(_step("back_substitute", f"Substitute {fmt(o_var)} = {fmt(oval)} into equation 1.", std[0], back,
-                                   V.lin_equiv([_eq(o_var, oval), std[0]], [_eq(o_var, oval), back], syms)))
+                                   V.lin_equiv([_eq(o_var, oval), std[0]], [_eq(o_var, oval), back], syms),
+                                   substeps=[sub(f"We know {fmt(o_var)} = {fmt(oval)}. Replace {fmt(o_var)} by ({fmt(oval)}) in equation 1 "
+                                                f"(either equation works; we pick the first).", fmt_latex(back))]))
             eval_ = sp.simplify((c1 - oi * oval) / ei)
             sol.steps.append(_step("solve_one_variable", f"Solve for {fmt(e_var)}.", back, _eq(e_var, eval_),
                                    V.lin_equiv([back], [_eq(e_var, eval_)], syms)
-                                   and (tv is None or eval_ == (tv[0] if e_var == x else tv[1]))))
+                                   and (tv is None or eval_ == (tv[0] if e_var == x else tv[1])),
+                                   substeps=linear_solve_subs(back, e_var)))
 
     if tv is not None:
         sx, sy = tv

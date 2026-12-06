@@ -23,6 +23,7 @@ from .limit import LIM_RE, parse_limit, solve_limit
 from .rational import simplify_rational
 from . import transcendental
 from .numeric import solve_numeric
+from .teach import expand_subs, combine_like_subs
 
 
 class UnsupportedProblem(ValueError):
@@ -388,11 +389,13 @@ def _simplify_expression(expr, problem) -> Solution:
     cur = expr
     nxt = sp.expand(cur)
     if nxt != cur:
-        sol.steps.append(make_step("expand", "Expand brackets and multiply out.", cur, nxt, same_expr_real(cur, nxt)))
+        sol.steps.append(make_step("expand", "Expand brackets and multiply out.", cur, nxt, same_expr_real(cur, nxt),
+                                   substeps=expand_subs(cur, nxt)))
         cur = nxt
     final = simpler_form(cur, real=True)
     if final is not None:
-        sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr_real(cur, final)))
+        sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr_real(cur, final),
+                                   substeps=combine_like_subs(cur, final)))
         cur = final
     sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
     sol.verified = all(s.verified for s in sol.steps) and same_expr_real(expr, cur)   # with no steps this is the only check

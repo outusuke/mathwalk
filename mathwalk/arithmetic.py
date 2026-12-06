@@ -404,10 +404,24 @@ def solve_arithmetic(problem: str) -> Solution:
         return _solve_arithmetic(problem, dec)
 
 
+def _real_odd_roots(e):
+    """(-8)^(1/3) is -2 here, like the cube root in an equation, not SymPy's principal complex value."""
+    return e.replace(
+        lambda n: n.is_Pow and n.base.is_number and n.base.is_negative and n.exp.is_Rational
+        and not n.exp.is_Integer and n.exp.q % 2 == 1,
+        lambda n: sp.real_root(n.base, n.exp.q) if n.exp.p == 1 else sp.Pow(sp.real_root(n.base, n.exp.q), n.exp.p, evaluate=False))
+
+
 def _solve_arithmetic(problem: str, dec: bool) -> Solution:
-    expr = _norm(parse(problem, evaluate=False, exact=dec))
-    truth = parse(problem, evaluate=True, exact=dec)
+    typed = _norm(parse(problem, evaluate=False, exact=dec))
+    real = _norm(_real_odd_roots(typed))
+    expr = real if real != typed else typed
+    truth = sp.sympify(expr).doit() if real != typed else parse(problem, evaluate=True, exact=dec)
     sol = Solution(problem=problem, type="arithmetic")
+    if real != typed:
+        sol.steps.append(make_step("real_root", "An odd root of a negative number is negative (the solver works with real numbers), "
+                                   "so take the real root first.", typed, real, sp.simplify(real.doit() - truth) == 0, ordered=False))
+        sol.alt_forms.append("Odd roots of negative numbers are taken as real: (-8)^(1/3) = -2, not the complex principal value.")
     cur = expr
     for _ in range(200):
         hit = _find(cur)
@@ -453,7 +467,7 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
                                    cur, final, sp.simplify(cur.doit() - final) == 0, ordered=False))
         cur = final
     sol.answer, sol.answer_latex = fmt(final), fmt_latex(final)
-    sol.alt_forms = _alt_forms(truth, dec)
+    sol.alt_forms = (sol.alt_forms or []) + _alt_forms(truth, dec)
     _decimal_walk(sol, truth, dec)
     sol.verified = all(s.verified for s in sol.steps) and sp.simplify(cur.doit() - truth) == 0
     return sol

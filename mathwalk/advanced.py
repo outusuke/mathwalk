@@ -144,10 +144,71 @@ def solve_radical(eq, x, problem):
     return _finish(sol, eq, x, good)
 
 
+def _exponential_in_u(eq, x, problem, pw):
+    """a^(2x) + c*a^x + d = 0 style: substitute u = a^x (u > 0), solve the polynomial, keep u > 0."""
+    if not all(isinstance(p, sp.Pow) and p.base.is_number and p.base.is_positive and p.base != 1 for p in pw):
+        return None
+    b = min((p.base for p in pw), key=lambda v: float(sp.N(v)))   # 4^x and 2^x both become powers of 2
+    if b == 1:
+        return None
+    u = sp.Symbol("u")
+    f = eq.lhs - eq.rhs
+    mapping = {}
+    for p in pw:
+        ratio = sp.nsimplify(sp.simplify(sp.log(p.base) / sp.log(b)))
+        if not ratio.is_Integer:
+            return None
+        try:
+            m, n = sp.Poly(p.exp, x).all_coeffs() if sp.Poly(p.exp, x).degree() == 1 else (None, None)
+        except sp.PolynomialError:
+            return None
+        if m is None or not (m * ratio).is_Integer or m == 0 or x in n.free_symbols:
+            return None
+        mapping[p] = b ** (n * ratio) * u ** (m * ratio)
+    g = f.xreplace(mapping)
+    if g.has(x) or not g.has(u):
+        return None
+    k = -min(sp.Poly(sp.expand(g * u ** 20), u).monoms()[-1][0] - 20, 0)
+    poly = sp.expand(sp.cancel(g * u ** k))
+    if sp.Poly(poly, u).degree() not in (1, 2, 3, 4):
+        return None
+    sol = Solution(problem=problem, type="exponential_equation")
+    sol.steps.append(make_step(
+        "substitute_power", f"Every power is a power of {fmt(b ** x)}, so let u = {fmt(b ** x)}. Since a power of a positive number is positive, u > 0.",
+        eq, _eq(g, 0), sp.simplify(sp.powsimp(sp.expand_power_exp(f - g.subs(u, b ** x)))) == 0,
+        substeps=[sub(f"{fmt(p)} = {fmt(mapping[p])}") for p in pw]))
+    cur = _eq(g, 0)
+    if k:
+        cur = _eq(poly, 0)
+        sol.steps.append(make_step("clear_denominators", f"Multiply both sides by {fmt(u ** k)} to clear the fractions.",
+                                   _eq(g, 0), cur, sp.simplify(poly - g * u ** k) == 0))
+    roots_u, subs = _inner(cur, u)
+    sol.steps.append(make_step("solve_for_u", "Solve for u.", cur, "   or   ".join(f"u = {fmt(r)}" for r in roots_u),
+                               V.roots_are(cur, roots_u, u), substeps=subs))
+    pos = [r for r in roots_u if r.is_real and r.is_positive]
+    if len(pos) != len(roots_u):
+        sol.steps.append(make_step("keep_positive", "u = " + fmt(b ** x) + " must be positive, so drop any other value.",
+                                   "   or   ".join(f"u = {fmt(r)}" for r in roots_u),
+                                   "   or   ".join(f"u = {fmt(r)}" for r in pos) or "no positive u",
+                                   all(not (r.is_real and r.is_positive) for r in roots_u if r not in pos)))
+    roots = sorted({sp.simplify(sp.log(r) / sp.log(b)) for r in pos}, key=lambda r: float(sp.N(r)))
+    if pos:
+        sol.steps.append(make_step("back_substitute", f"Replace u by {fmt(b ** x)} and solve each equation for x.",
+                                   "   or   ".join(f"u = {fmt(r)}" for r in pos),
+                                   "   or   ".join(f"x = {fmt(r)}" for r in roots),
+                                   all(sp.simplify(sp.expand_log(b ** r - q, force=True)) == 0 or abs(complex(sp.N(b ** r - q))) < 1e-9
+                                       for r, q in zip(sorted(roots, key=lambda r: float(sp.N(r))), sorted(pos, key=lambda q: float(sp.N(q)))))))
+    _check_step(sol, eq, x, roots)
+    sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
+    return _finish(sol, eq, x, roots)
+
+
 def solve_exponential(eq, x, problem):
     sol = Solution(problem=problem, type="exponential_equation")
     pw = [p for p in (eq.lhs - eq.rhs).atoms(sp.Pow) if p.exp.has(x) and not p.base.has(x)]
     pw += [t for t in (eq.lhs - eq.rhs).atoms(sp.exp) if t.args[0].has(x)]
+    if len(pw) > 1:
+        return _exponential_in_u(eq, x, problem, pw)
     if len(pw) != 1:
         return None
     p = pw[0]

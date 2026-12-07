@@ -189,6 +189,25 @@ def _fraction_mul(args, value):
     return out
 
 
+def _fraction_divide(args, value):
+    nums = [a for a in args if not (a.is_Pow and a.exp == -1)]
+    dens = [a.base for a in args if a.is_Pow and a.exp == -1]
+    try:
+        top = sp.Rational(sp.Mul(*nums).doit())
+        bottoms = [sp.Rational(d.doit()) for d in dens]
+    except (TypeError, ValueError):
+        return []
+    if not any(not d.is_Integer for d in bottoms) or 0 in bottoms:
+        return []
+    out = [sub("Dividing by a fraction is the same as multiplying by that fraction turned upside down (its reciprocal).",
+               r"\frac{a}{b} \div \frac{c}{d} = \frac{a}{b} \cdot \frac{d}{c}")]
+    for d in bottoms:
+        out.append(sub(f"Dividing by {d} becomes multiplying by {1 / d}.",
+                       rf"\div {sp.latex(d)} \;\to\; \cdot {sp.latex(1 / d)}"))
+    flips = [1 / d for d in bottoms]
+    return out + _fraction_mul([top] + flips, value)
+
+
 def _terminating(args) -> bool:
     return all(a.is_Rational and wt.places_of(a) is not None for a in args)
 
@@ -319,6 +338,10 @@ def _substeps(node, value):
         return _sqrt_subs(int(node.base))
     if node.is_Add and len(args) >= 3 and all(a.is_Integer for a in args):
         return _chain_add_subs(args)
+    if node.is_Mul and any(a.is_Pow and a.exp == -1 for a in args):
+        out = _fraction_divide(args, value)
+        if out:
+            return out
     if all(a.is_Rational for a in args) and any(not a.is_Integer for a in args):
         if node.is_Add:
             return _fraction_add(args, value)

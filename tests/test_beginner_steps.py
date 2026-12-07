@@ -66,3 +66,10 @@ def test_sqrt_simplification_pulls_out_perfect_square():
 def test_expand_shows_every_product():
     _, st = step("(x+3)(x-2)", "expand")
     assert "EVERY term" in texts(st)
+
+
+def test_fraction_division_flips_and_multiplies():
+    sol = solve("(2/3)/(4/5)")
+    t = " ".join(x["text"] for st in sol.steps for x in st.substeps)
+    assert sol.answer == "5/6" and sol.verified
+    assert "upside down" in t and "multiplying by 5/4" in t

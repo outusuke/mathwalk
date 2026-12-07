@@ -18,6 +18,11 @@ def test_none_and_infinite():
     assert solve("2x+3y=7, 4x+6y=14").answer.startswith("Infinitely many")
 
 
-def test_nonlinear_falls_back():
+def test_line_and_curve_has_steps():
     s = solve("x^2+y=3, x+y=1")
-    assert not s.detailed and "x = 2, y = -1" in s.answer
+    assert s.detailed and "x = 2, y = -1" in s.answer
+
+
+def test_two_curves_fall_back():
+    s = solve("x^2+y^2=25, x^2-y=5")
+    assert not s.detailed and "x = 0, y = -5" in s.answer

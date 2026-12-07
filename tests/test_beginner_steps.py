@@ -73,3 +73,27 @@ def test_fraction_division_flips_and_multiplies():
     t = " ".join(x["text"] for st in sol.steps for x in st.substeps)
     assert sol.answer == "5/6" and sol.verified
     assert "upside down" in t and "multiplying by 5/4" in t
+
+
+def test_line_and_circle_system_is_solved_by_substitution():
+    sol = solve("x^2+y^2=25, x+y=7")
+    assert sol.type == "nonlinear_system"
+    assert sol.answer == "x = 3, y = 4   or   x = 4, y = 3"
+    assert sol.verified and sol.check == "exact"
+    rules = [st.rule for st in sol.steps]
+    assert rules[:5] == ["isolate_variable", "substitute", "solve_one_variable", "back_substitute", "check"]
+    assert all(st.verified for st in sol.steps)
+
+
+def test_system_with_irrational_answers_and_one_unknown_left_linear():
+    assert solve("2x+y=3, x^2-y=1").type == "nonlinear_system"
+    sol = solve("x^2-y^2=3, x+y=3")
+    assert sol.type == "nonlinear_system" and sol.answer == "x = 2, y = 1" and sol.verified
+
+
+def test_system_without_real_solutions_keeps_old_path():
+    assert solve("x^2+y^2=25, x+y=10").type == "system_generic"
+
+
+def test_two_curves_keep_old_path():
+    assert solve("x^2+y^2=25, x^2-y=5").type == "system_generic"

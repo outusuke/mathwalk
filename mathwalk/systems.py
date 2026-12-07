@@ -41,6 +41,15 @@ def _eq(l, r):
     return sp.Eq(l, r, evaluate=False)
 
 
+def _bezout_subs(eqs, syms, found, n):
+    degs = [sp.Poly(sp.expand(e.lhs - e.rhs), *syms).total_degree() for e in eqs]
+    return [sub(f"Two equations of degree {degs[0]} and {degs[1]} can cross in at most {degs[0]} × {degs[1]} = {degs[0] * degs[1]} points.",
+                rf"{degs[0]}\cdot {degs[1]} = {degs[0] * degs[1]}"),
+            sub(f"We found {found} different solution{'s' if found != 1 else ''}"
+                + (f", and one of them counts twice because the line only touches the curve." if n and n > found else ".")
+                + " Nothing is missing.")]
+
+
 def _solve_abs_system(eqs, syms, bars, problem) -> Solution:
     """|a| = a or -a: solve the system for each sign choice and keep the answers that fit the sign they assumed."""
     from itertools import product
@@ -96,7 +105,13 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         done, n = V.system_complete([e.lhs - e.rhs for e in eqs], syms, res)
         if not done:
             done, n = V.linear_system_complete([e.lhs - e.rhs for e in eqs], syms, res)
-        sol.steps.append(_step("solve_with_cas", "No detailed steps for this kind of system yet; solved by computer algebra.", eqs, txt, sat))
+        from .nonlinear_system import substitution_steps
+        detailed = substitution_steps(eqs, syms, res)
+        if detailed:
+            sol.type, sol.detailed = "nonlinear_system", True
+            sol.steps.extend(detailed)
+        else:
+            sol.steps.append(_step("solve_with_cas", "No detailed steps for this kind of system yet; solved by computer algebra.", eqs, txt, sat))
         linear_family = isinstance(n, str)
         runs = None if done else V.system_scan([e.lhs - e.rhs for e in eqs], syms, res)
         if runs is False:
@@ -115,7 +130,8 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
                                "equals the number of different solutions found.",
                                f"found {len(res)} different solutions",
                                n if linear_family else
-                               "counted with multiplicity: " + ("not decided" if n is None else str(n)), sat and done))
+                               "counted with multiplicity: " + ("not decided" if n is None else str(n)), sat and done,
+                               substeps=_bezout_subs(eqs, syms, len(res), n) if sol.type == "nonlinear_system" and done else None))
         sol.verified = sat and done
         sol.answer = sol.answer_latex = txt
         return sol

@@ -20,7 +20,7 @@ SYSTEMS = ["x*y=6, x+y=5", "x^2+y^2=25, x=3", "x^2+y^2=25, x*y=12", "x^2=y, y=x+
 @pytest.mark.parametrize("q", SYSTEMS)
 def test_generic_system_is_exact_and_matches_the_original_equations(q):
     s = solve(q)
-    assert s.type == "system_generic" and s.check == "exact" and s.verified, s.pretty()
+    assert s.type in ("system_generic", "nonlinear_system") and s.check == "exact" and s.verified, s.pretty()
     assert s.steps[-1].rule == "check_completeness" and s.steps[-1].verified
     eqs = [parse_equation(t) for t in q.split(",")]
     fs = [e.lhs - e.rhs for e in eqs]

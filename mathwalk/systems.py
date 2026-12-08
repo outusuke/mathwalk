@@ -110,6 +110,8 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         if detailed:
             sol.type, sol.detailed = "nonlinear_system", True
             sol.steps.extend(detailed)
+            if not all(v.is_real for d in res for v in d.values()):
+                sol.alt_forms.append("Real solutions only: none. The line and the curve never meet; the answer above is complex (non-real).")
         else:
             sol.steps.append(_step("solve_with_cas", "No detailed steps for this kind of system yet; solved by computer algebra.", eqs, txt, sat))
         linear_family = isinstance(n, str)

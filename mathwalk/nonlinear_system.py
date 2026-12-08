@@ -72,9 +72,9 @@ def substitution_steps(eqs, syms, res):
             return None
         eq_u = _eq(g, 0)
         roots = sp.roots(sp.Poly(g, u), multiple=False)
-        if not roots or any(not r.is_real for r in roots):
+        if not roots:
             return None
-        uroots = sorted(roots, key=lambda r: float(sp.N(r)))
+        uroots = sorted(roots, key=lambda r: (float(sp.re(sp.N(r))), float(sp.im(sp.N(r)))))
         pairs_u = [(r, sp.simplify(expr.subs(u, r))) for r in uroots]
         mine = [tuple(r if s == u else w for s in syms) for r, w in pairs_u]
         if not _pairs_match(mine, res, syms):
@@ -110,6 +110,9 @@ def substitution_steps(eqs, syms, res):
         for r, w in pairs_u:
             back.append(sub(f"For {fmt(u)} = {fmt(r)}:"))
             back += plug_in_subs(v, expr, u, r, w)
+        if any(not r.is_real for r in uroots):
+            back.append(sub("Because D was negative, these values are complex (they contain i). "
+                            "There is no point in the ordinary x-y plane where the line meets the curve."))
         if len(uroots) == 1:
             back.append(sub(f"There is only one value of {fmt(u)}, so the line just touches the curve in one point."))
         ok4 = all(sp.simplify(w - expr.subs(u, r)) == 0 for r, w in pairs_u)

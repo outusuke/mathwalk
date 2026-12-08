@@ -91,8 +91,11 @@ def test_system_with_irrational_answers_and_one_unknown_left_linear():
     assert sol.type == "nonlinear_system" and sol.answer == "x = 2, y = 1" and sol.verified
 
 
-def test_system_without_real_solutions_keeps_old_path():
-    assert solve("x^2+y^2=25, x+y=10").type == "system_generic"
+def test_system_without_real_solutions_explains_why():
+    sol = solve("x^2+y^2=25, x+y=10")
+    assert sol.type == "nonlinear_system" and sol.verified
+    assert "I" in sol.answer and "Real solutions only: none" in sol.alt_forms[0]
+    assert "no real solutions" in " ".join(t["text"] for st in sol.steps for t in st.substeps)
 
 
 def test_two_curves_keep_old_path():

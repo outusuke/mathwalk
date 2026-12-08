@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 
 from . import solve, UnsupportedProblem, ParseError
+from .latex_input import latex_to_text
 
 INDEX = Path(__file__).parent / "web" / "index.html"
 VENDOR = (Path(__file__).parent / "web" / "vendor").resolve()     # third-party browser code (KaTeX), served offline
@@ -23,6 +24,7 @@ _VENDOR_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; cha
                  ".txt": "text/plain; charset=utf-8"}
 TIMEOUT = 10        # seconds per problem
 MAX_LEN = 300       # characters per problem
+MAX_LATEX = 1000    # characters of editor LaTeX per problem
 MEM_LIMIT = 1 << 30 # 1 GiB per solve
 MAX_CONCURRENT = 4  # solves running at once; the rest get a 503
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
@@ -169,6 +171,15 @@ class Handler(BaseHTTPRequestHandler):
                     self.limits.leave(who)
             return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json",
                               {"Retry-After": "2"} if code == 503 else None)
+        if url.path == "/api/latex":
+            q = parse_qs(url.query).get("q", [""])[0]
+            try:
+                if len(q) > MAX_LATEX:
+                    raise ParseError(f"Problem too long (max {MAX_LATEX} characters).")
+                code, data = 200, {"text": latex_to_text(q)}
+            except ParseError as exc:
+                code, data = 400, {"error": str(exc)}
+            return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json")
         if url.path.startswith("/vendor/"):
             f = vendor_file(url.path)
             if f is None:

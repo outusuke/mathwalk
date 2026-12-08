@@ -22,6 +22,8 @@ button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:v
 .keys{display:none;gap:6px;margin:10px 0 0;overflow-x:auto}
 .keys button{flex:1 0 auto;min-width:44px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:1.1rem}
 @media (pointer:coarse){.keys{display:flex}.ex button{padding:9px 12px;font-size:.9rem}}
+math-field{flex:1;min-width:0;padding:8px 12px;font-size:1.4rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);--caret-color:var(--accent)}
+math-field:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
 .live{margin:10px 2px 0;min-height:1.9em;overflow-x:auto;overflow-y:hidden;color:var(--text);font-size:1.15rem}
 .share{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
@@ -128,6 +130,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
   <div class="keys" id="keys" role="group" aria-label="Math symbols"></div>
   <div class="ex recent" id="recent" hidden></div>
   <div class="ex" id="ex"></div>
+  <label class="opt"><input type="checkbox" id="editor" style="flex:none;padding:0"> Math editor: build fractions, roots and powers with templates</label>
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
   <div id="out" aria-live="polite"></div>
 </main>
@@ -444,6 +447,7 @@ window.addEventListener("popstate", () => { if(!fromHash()){ $("q").value = ""; 
 let inflight = null;
 async function solve(varName){
   const q = $("q").value.trim(); if(!q) return;
+  if(editorOn && q !== fromEditor) seedEditor(q);       // an example or recent problem was picked
   const out = $("out"); out.textContent = "Solving…";
   setHash(q, varName);
   if(inflight) inflight.abort();
@@ -525,9 +529,54 @@ function render(all, pick){
     }
     if(matchMedia("(pointer:coarse)").matches && out.getBoundingClientRect().top > innerHeight * .55) out.scrollIntoView({behavior:"smooth", block:"start"});
 }
+// math editor: MathLive gives LaTeX and the server turns it into the text the solver reads
+let mf = null, editorOn = false, fromEditor = "", editorReady = null;
+function loadEditor(){
+  return editorReady ||= new Promise((ok, fail) => {
+    const s = document.createElement("script"); s.src = "/vendor/mathlive/mathlive.min.js"; s.onerror = fail;
+    s.onload = () => {
+      MathLive.MathfieldElement.fontsDirectory = "/vendor/katex/fonts";     // same fonts as KaTeX, so none are bundled twice
+      MathLive.MathfieldElement.soundsDirectory = null;
+      mf = document.createElement("math-field"); mf.setAttribute("aria-label", "Problem to solve"); mf.hidden = true;
+      mf.addEventListener("input", () => $("live").textContent = "");
+      mf.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); e.stopPropagation(); submit(); } }, true);
+      $("q").after(mf); ok();
+    };
+    document.head.appendChild(s);
+  });
+}
+function showError(msg){
+  const out = $("out"), c = card(); out.textContent = ""; c.innerHTML = '<span class="err"></span>'; c.firstChild.textContent = msg; out.appendChild(c);
+}
+function seedEditor(q){
+  let t = ""; try{ t = /[^\w\s+\-*\/^().,;|=<>!≤≥π√·×−→]/.test(q) ? "" : toTex(q); }catch(_){}
+  mf.value = t;
+}
+async function readEditor(quiet){
+  const tex = mf.value.trim(); if(!tex) return null;
+  $("live").textContent = "";
+  try{
+    const d = await (await fetch("/api/latex?q=" + encodeURIComponent(tex))).json();
+    if(d.error){ if(!quiet) showError(d.error); return null; }
+    $("q").value = fromEditor = d.text; $("live").textContent = "Read as: " + d.text; return d.text;
+  }catch(_){ if(!quiet) showError("Could not reach the server."); return null; }
+}
+async function setEditor(on){
+  if(on){
+    try{ await loadEditor(); }catch(_){ $("editor").checked = false; showError("The math editor could not be loaded."); return; }
+    seedEditor($("q").value);
+  } else if(editorOn) await readEditor(true);       // keep what was built in the editor
+  editorOn = on; $("editor").checked = on;
+  $("q").hidden = on; $("keys").hidden = on; if(mf) mf.hidden = !on; $("live").textContent = "";
+  if(on) mf.focus(); else drawLive();
+  try{ localStorage.setItem("editor", on ? "1" : "0"); }catch(_){}
+}
+async function submit(){ if(!editorOn || await readEditor()) solve(); }
+$("editor").onchange = () => setEditor($("editor").checked);
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
 fromHash(); drawLive();
-$("go").onclick = () => solve(); $("q").addEventListener("keydown", e => e.key === "Enter" && solve());
+$("go").onclick = submit; $("q").addEventListener("keydown", e => e.key === "Enter" && solve());
+try{ if(localStorage.getItem("editor") === "1") setEditor(true); }catch(_){}
 </script>
 </body>
 </html>

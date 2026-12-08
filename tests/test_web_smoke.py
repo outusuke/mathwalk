@@ -5,6 +5,8 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -522,3 +524,84 @@ def test_trig_method_picker_switches_steps(page):
     page.click(".alt2")
     assert "never 0 here" in page.inner_text("#out")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def type_in_editor(pg, keys):
+    pg.locator("math-field").click()
+    pg.keyboard.type(keys)
+
+
+def test_latex_endpoint_reads_editor_output_and_reports_errors(base):
+    ok = json.load(urllib.request.urlopen(base + "api/latex?q=" + urllib.parse.quote(r"\frac{x^2}{x+1}=3")))
+    assert ok == {"text": "x^2/(x+1) = 3"}
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(base + "api/latex?q=" + urllib.parse.quote(r"x\ne1"))
+    assert err.value.code == 400 and "not equal" in json.load(err.value)["error"]
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(base + "api/latex?q=" + "x" * 1001)
+    assert err.value.code == 400
+
+
+def test_editor_is_not_loaded_until_it_is_switched_on(page):
+    seen = []
+    page.on("request", lambda r: seen.append(r.url))
+    page.goto(page.base)
+    page.wait_for_timeout(300)
+    assert not any("mathlive" in u for u in seen) and page.locator("math-field").count() == 0
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    assert not page.is_visible("#q") and not page.errors
+
+
+def test_editor_builds_a_fraction_and_solves_it(page):
+    page.goto(page.base)
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    type_in_editor(page, "x^2/(x+1")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.type("=3")
+    with page.expect_response(lambda r: "/api/solve" in r.url):
+        page.keyboard.press("Enter")
+    page.wait_for_selector(".step")
+    assert page.input_value("#q") == "x^2/(x+1) = 3"
+    assert "Read as: x^2/(x+1) = 3" in page.inner_text("#live")
+    assert not page.errors
+
+
+def test_editor_shows_why_a_problem_cannot_be_read(page):
+    page.goto(page.base)
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    page.evaluate(r"document.querySelector('math-field').value = 'x+1=3'")
+    page.click("#go")
+    page.wait_for_selector(".step")
+    assert "Read as" in page.inner_text("#live")
+    page.evaluate(r"document.querySelector('math-field').value = 'x\\ne 1'")
+    page.click("#go")
+    page.wait_for_selector(".err")
+    assert "not equal" in page.inner_text(".err") and page.locator(".step").count() == 0
+
+
+def test_an_example_picked_while_the_editor_is_on_shows_in_the_editor(page):
+    page.goto(page.base)
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    page.click("#ex button >> nth=0")
+    page.wait_for_selector(".step")
+    assert page.evaluate("document.querySelector('math-field').value") != ""
+
+
+def test_switching_the_editor_off_keeps_the_problem_and_the_choice_is_remembered(page):
+    page.goto(page.base)
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    page.evaluate(r"document.querySelector('math-field').value = '\\frac{1}{2}x=3'")
+    page.click("#editor")
+    page.wait_for_selector("#q", state="visible")
+    assert page.input_value("#q") == "(1/2)*x = 3" and page.locator("math-field").is_hidden()
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    page.reload()
+    page.wait_for_selector("math-field", state="visible")
+    assert not page.is_visible("#q")

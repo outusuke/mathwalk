@@ -97,3 +97,40 @@ def test_system_without_real_solutions_keeps_old_path():
 
 def test_two_curves_keep_old_path():
     assert solve("x^2+y^2=25, x^2-y=5").type == "system_generic"
+
+
+def test_double_angle_equation_is_solved_with_steps():
+    sol = solve("sin(2x)=cos(x)")
+    assert sol.type == "trig_equation" and sol.verified and sol.check == "exact"
+    rules = [st.rule for st in sol.steps]
+    assert rules[:4] == ["double_angle", "move_to_one_side", "factor", "zero_product"]
+    assert sol.answer == "x = pi*n + pi/2   or   x = 2*pi*n + pi/6   or   x = 2*pi*n + 5*pi/6   (n = any integer)"
+
+
+def test_cosine_double_angle_becomes_a_quadratic_in_one_function():
+    sol = solve("cos(2x)=cos(x)")
+    assert sol.verified and sol.check == "exact"
+    assert sol.alt_forms[0] == "Between 0 and 2π: 0.0000, 2.0944, 4.1888"
+
+
+def test_product_of_sine_and_cosine_merges_families():
+    sol = solve("sin(x)cos(x)=0")
+    assert sol.verified and sol.answer == "x = pi*n/2   (n = any integer)"
+    assert "combine_families" in [st.rule for st in sol.steps]
+
+
+def test_reverse_double_angle_and_out_of_range():
+    sol = solve("2sin(x)cos(x)=1")
+    assert sol.steps[0].rule == "reverse_double_angle" and sol.answer == "x = pi*n + pi/4   (n = any integer)"
+    none = solve("sin(x)cos(x)=1")
+    assert none.answer == "No solution" and none.verified
+
+
+def test_factor_with_impossible_branch_keeps_the_valid_one():
+    sol = solve("sin(2x)=3cos(x)")
+    assert sol.verified and sol.answer == "x = pi*n + pi/2   (n = any integer)"
+
+
+def test_unexplained_periodic_answers_are_readable():
+    sol = solve("tan(2x)=tan(x)")
+    assert "ImageSet" not in sol.answer and sol.answer.startswith("x = ")

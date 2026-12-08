@@ -337,6 +337,18 @@ def _linear_in_parameters(eq, x, problem):
     return sol
 
 
+def _periodic_families(result):
+    parts = result.args if isinstance(result, sp.Union) else (result,)
+    n = sp.Symbol("n", integer=True)
+    out = []
+    for p in parts:
+        if not (isinstance(p, sp.ImageSet) and p.base_set == sp.S.Integers):
+            return None
+        lam = p.lamda
+        out.append(lam.expr.subs(lam.variables[0], n))
+    return out
+
+
 def _generic_equation(eq, x, problem) -> Solution:
     """Fallback: right answer from SymPy, but only ONE opaque step."""
     result = sp.solveset(sp.Eq(eq.lhs, eq.rhs), x, sp.S.Reals)
@@ -358,6 +370,12 @@ def _generic_equation(eq, x, problem) -> Solution:
         sol.steps[-1].after = shown
         sol.answer = shown
         sol.answer_latex = r" \quad\text{or}\quad ".join(f"{fmt_latex(x)} = {fmt_latex(r)}" for r in ordered)
+    elif _periodic_families(result):
+        fams = _periodic_families(result)
+        shown = "   or   ".join(f"{fmt(x)} = {fmt(v)}" for v in fams) + "   (n = any integer)"
+        sol.steps[-1].after = shown
+        sol.answer = shown
+        sol.answer_latex = r" \quad\text{or}\quad ".join(f"{fmt_latex(x)} = {fmt_latex(v)}" for v in fams) + r"\quad (n\in\mathbb{Z})"
     elif result == sp.S.EmptySet:
         sol.answer = sol.answer_latex = "No solution"
     elif result == sp.S.Reals:

@@ -52,7 +52,8 @@ def _split_trig(eq, x):
 def solve_trig(eq, x, problem):
     parts = _split_trig(eq, x)
     if parts is None:
-        return _solve_trig_poly(eq, x, problem) or _solve_sin_cos(eq, x, problem)
+        from .trig_identity import solve_trig_identity
+        return _solve_trig_poly(eq, x, problem) or _solve_sin_cos(eq, x, problem) or solve_trig_identity(eq, x, problem)
     coef, fn, arg, c, a, b = parts
     name = fn.__name__
     sol = Solution(problem=problem, type="trig_equation")
@@ -252,6 +253,7 @@ def _solve_trig_poly(eq, x, problem):
     except SOFT_ERRORS:
         ref = None
     ok = ok and ref is not None and mine == ref
+    sol._xs = xs_all
     sol.answer = "   or   ".join(f"{x} = {fmt(v)}" for v in xs_all) + "   (n = any integer)"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(v)}" for v in xs_all) + r"\quad (n\in\mathbb{Z})"
     sol.alt_forms = ["Between 0 and 2π: " + ", ".join(f"{r_:.4f}" for r_ in mine)]

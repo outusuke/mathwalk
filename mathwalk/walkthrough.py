@@ -656,6 +656,9 @@ RULE_TITLES = {
     "divide_both_sides": "Divide both sides", "clear_fractions": "Clear the fractions",
     "simplify_sides": "Simplify both sides", "check": "Check the answer", "simplify_radical": "Simplify the root", "lhopital": "L'Hôpital's rule",
     "indeterminate_form": "Indeterminate form", "factor_and_cancel": "Factor and cancel",
+    "pq_formula": "PQ formula", "pq_radicand": "Number under the root", "move_constant": "Move the constant",
+    "complete_square": "Complete the square", "perfect_square": "Write as a square", "square_root": "Take the square root",
+    "solve_for_x": "Solve for x",
 }
 
 

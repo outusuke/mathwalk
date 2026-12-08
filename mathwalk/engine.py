@@ -182,7 +182,7 @@ def _solve_equation(text, var, problem):
     if deg in (0, 1, -sp.oo) and eq.lhs.is_polynomial(x) and eq.rhs.is_polynomial(x):   # 0 or -oo = x cancelled out (contradiction / identity)
         return solve_linear(eq, x, problem)
     if deg == 2:
-        return solve_quadratic(eq, x, problem)
+        return solve_quadratic(eq, x, problem, methods=True)
     return _advanced(eq, x, problem)
 
 def _with_domain(sol, text, ineq=None):
@@ -190,6 +190,7 @@ def _with_domain(sol, text, ineq=None):
     pts = _lost_points(text)
     if not pts or " except " in sol.answer:
         return sol
+    sol.methods = []    # the alternatives would not carry the domain steps added below
     x, holes = pts
     shown = ", ".join(fmt(h) for h in holes)
     if sol.answer.startswith("All real numbers"):

@@ -31,6 +31,8 @@ button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:v
 details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9rem}
 .sub{margin:6px 0 0;padding-left:18px;color:var(--text);font-size:.95rem}.sub li{margin:4px 0}
 .alt{color:var(--muted);font-size:.95rem;margin-top:6px}
+.meth{display:block;width:100%;text-align:left;background:none;color:var(--text);border:0;border-radius:8px;padding:12px 10px 12px 34px;position:relative}
+.meth.on{background:var(--line)}.meth.on::before{content:"✓";position:absolute;left:10px}
 .badge{font-size:.75rem;padding:2px 8px;border-radius:99px;margin-left:8px}
 .ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
@@ -462,6 +464,21 @@ async function solve(varName){
       out.appendChild(c); return;
     }
     remember(q);
+    render(d);
+  }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
+}
+
+function render(all, pick){
+  const out = $("out"); out.textContent = "";
+  const ms = all.methods || [], cur = ms.find(m => m.key === pick) || ms.find(m => m.default);
+  const d = cur ? {...all, steps: cur.steps, answer: cur.answer, answer_latex: cur.answer_latex, check: cur.check} : all;
+  if(ms.length > 1){
+    const mc = card(), mh = document.createElement("div"); mh.className = "n note"; mh.textContent = "Solve the quadratic equation";
+    mc.appendChild(mh);
+    ms.forEach(m => { const b = document.createElement("button"); b.className = "meth" + (m === cur ? " on" : "");
+      b.textContent = m.title; b.onclick = () => render(all, m.key); mc.appendChild(b); });
+    out.appendChild(mc);
+  }
     if(!d.detailed){ const c = card(); c.innerHTML = '<span class="note">No detailed steps for this type yet — answer only.</span>'; out.appendChild(c); }
     d.steps.forEach((s,i) => {
       const c = card("step"), h = document.createElement("div"); h.className = "n";
@@ -507,7 +524,6 @@ async function solve(varName){
       out.insertBefore(bar, a); upd();
     }
     if(matchMedia("(pointer:coarse)").matches && out.getBoundingClientRect().top > innerHeight * .55) out.scrollIntoView({behavior:"smooth", block:"start"});
-  }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
 }
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
 fromHash(); drawLive();

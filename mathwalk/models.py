@@ -316,6 +316,7 @@ class Solution:
     detailed: bool = True   # False => no real step-by-step support for this type
     alt_forms: list = field(default_factory=list)  # e.g. decimal / mixed number
     alt_walks: list = field(default_factory=list)  # [{'title':..., 'frames': [...]}] extra pagers, e.g. decimal form
+    methods: list = field(default_factory=list)    # quadratics: each way to solve, with its own steps and answer
 
     def finalize(self) -> "Solution":
         level = weakest(self.check, *(st.check for st in self.steps))

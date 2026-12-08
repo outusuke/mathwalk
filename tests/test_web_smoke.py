@@ -426,3 +426,22 @@ def test_page_still_works_when_browser_storage_is_blocked_or_corrupt(page):
     p2.add_init_script("try{localStorage.setItem('recent','{not json')}catch(e){}")
     p2.goto(page.base)
     assert p2.locator("#recent").is_hidden() and p2.errors == []
+
+
+def test_quadratic_method_picker_switches_steps(page):
+    solve(page, "x^2-5x+6=0")
+    titles = page.locator(".meth").all_inner_texts()
+    assert titles == ["By factoring", "Using quadratic formula", "Using PQ formula", "By completing the square"]
+    assert page.locator(".meth.on").inner_text() == "By factoring"
+    page.click(".meth:has-text('By completing the square')")
+    page.wait_for_selector(".meth.on:has-text('By completing the square')")
+    assert page.locator(".meth").count() == 4
+    page.click(".alt2")
+    assert "to complete the square" in page.inner_text("#out")
+    assert "x=2orx=3" in page.inner_text(".answer")
+    assert not page.errors and no_sideways_scroll(page)
+
+
+def test_no_method_picker_for_a_linear_equation(page):
+    solve(page, "2x+3=11")
+    assert page.locator(".meth").count() == 0

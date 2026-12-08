@@ -146,6 +146,15 @@ def test_previews_wait_for_their_card_to_be_revealed(page):
     assert page.locator(".step:not([hidden])").count() == 2
 
 
+def test_copy_link_button_sits_below_the_answer(page):
+    page.set_viewport_size({"width": 1200, "height": 800})
+    solve(page, "e^(i*pi)+1=0", show_all=True)
+    page.wait_for_selector(".answer:not([hidden]) .share")
+    ans = page.evaluate("(()=>{const m=document.querySelector('.answer > span').getBoundingClientRect(),"
+                        "b=document.querySelector('.answer .share').getBoundingClientRect();return b.top>=m.bottom-1})()")
+    assert ans
+
+
 @pytest.mark.parametrize("q", ["288/11", "3.4/0.8", "1.5-2.75", "12.5+0.375", "1/2+1/3", "2/3*3/4", "x^2-5x+6>0", "sin(2x+1)>1/2"])
 def test_phone_width_has_no_overflow_errors_or_external_requests(page, q):
     solve(page, q, show_all=True)

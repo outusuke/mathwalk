@@ -445,3 +445,15 @@ def test_quadratic_method_picker_switches_steps(page):
 def test_no_method_picker_for_a_linear_equation(page):
     solve(page, "2x+3=11")
     assert page.locator(".meth").count() == 0
+
+
+def test_system_method_picker_switches_steps(page):
+    solve(page, "3x+2y=12, 2x-5y=-11")
+    assert page.locator(".meth").all_inner_texts() == ["By substitution", "By elimination", "Using Cramer's rule"]
+    assert page.locator(".meth.on").inner_text() == "By elimination"
+    page.click(".meth:has-text('Cramer')")
+    page.wait_for_selector(".meth.on:has-text('Cramer')")
+    page.click(".alt2")
+    assert "determinant" in page.inner_text("#out")
+    assert "x=2,y=3" in page.inner_text(".answer").replace(" ", "").replace("\n", "")
+    assert not page.errors and no_sideways_scroll(page)

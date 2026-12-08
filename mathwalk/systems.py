@@ -1,4 +1,4 @@
-"""2x2 linear systems: substitution (a variable has coefficient +-1) or elimination."""
+"""2x2 linear systems: substitution (a variable has coefficient +-1) or elimination; Cramer's rule as an alternative."""
 from __future__ import annotations
 
 import re
@@ -138,6 +138,20 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         sol.answer = sol.answer_latex = txt
         return sol
 
+    sol, default, offer = _solve_linear_system(eqs, syms, problem)
+    if offer:
+        for key, title in SYSTEM_METHODS:
+            alt = sol if key == default else _solve_linear_system(eqs, syms, problem, key)[0]
+            sol.methods.append({"key": key, "title": title, "default": key == default, "steps": alt.steps,
+                                "answer": alt.answer, "answer_latex": alt.answer_latex, "check": alt.check})
+    return sol
+
+
+SYSTEM_METHODS = (("substitution", "By substitution"), ("elimination", "By elimination"), ("cramer", "Using Cramer's rule"))
+
+
+def _solve_linear_system(eqs, syms, problem, method=None):
+    sol = Solution(problem=problem, type="linear_system")
     x, y = syms
     truth = sp.linsolve([e.lhs - e.rhs for e in eqs], [x, y])
     tv = None if truth == sp.S.EmptySet or len(next(iter(truth)).free_symbols) else next(iter(truth))
@@ -151,14 +165,19 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         sol.steps.append(_step("standard_form", "Write each equation as ax + by = c.", eqs, std, V.lin_equiv(eqs, std, syms)))
     D = a1 * b2 - a2 * b1
 
-    unit = [(i, v) for i, (cx, cy) in enumerate([(a1, b1), (a2, b2)]) for v, cf in ((x, cx), (y, cy)) if abs(cf) == 1]
-    if D != 0 and unit:
-        i, v = unit[0]
+    cands = [(i, v, cf) for i, (cx, cy) in enumerate([(a1, b1), (a2, b2)]) for v, cf in ((x, cx), (y, cy)) if cf != 0]
+    unit = [(i, v) for i, v, cf in cands if abs(cf) == 1]
+    default = "substitution" if D != 0 and unit else "elimination"
+    offer = D != 0 and len(cands) == 4
+    method = method or default
+    if method == "substitution":
+        i, v = unit[0] if unit else min(cands, key=lambda t: abs(t[2]))[:2]
         u = y if v == x else x
         ai, bi, ci = (a1, b1, c1) if i == 0 else (a2, b2, c2)
         cv, cu = (ai, bi) if v == x else (bi, ai)
         expr = (ci - cu * u) / cv
-        sol.steps.append(_step("isolate_variable", f"Solve equation {i+1} for {fmt(v)} (its coefficient is {fmt(cv)}, so no fractions appear).",
+        sol.steps.append(_step("isolate_variable", f"Solve equation {i+1} for {fmt(v)} (its coefficient is {fmt(cv)}, so no fractions appear)." if abs(cv) == 1
+                               else f"Solve equation {i+1} for {fmt(v)}.",
                                std[i], _eq(v, expr), V.lin_equiv([std[i]], [_eq(v, expr)], syms),
                                substeps=isolate_subs(std[i], v, expr, i + 1)))
         aj, bj, cj = (a2, b2, c2) if i == 0 else (a1, b1, c1)
@@ -182,6 +201,8 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
                                V.lin_equiv([_eq(v, expr.subs(u, sp.UnevaluatedExpr(uval)))], [_eq(v, vval)], syms)
                                and (tv is None or vval == (tv[0] if v == x else tv[1])),
                                substeps=plug_in_subs(v, expr, u, uval, vval)))
+    elif method == "cramer":
+        _cramer_steps(sol, std, (a1, b1, c1), (a2, b2, c2), x, y, syms, tv)
     else:
         # elimination: remove the variable that appears in both equations
         e_var, o_var = (x, y) if a1 != 0 and a2 != 0 else (y, x)
@@ -214,7 +235,7 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
                     msg = "No solution"
                 sol.answer = sol.answer_latex = msg
                 sol.verified = (truth == sp.S.EmptySet) == (rhs != 0)
-                return sol
+                return sol, default, offer
             added = _eq(osum_coef * o_var, rhs)
             sol.steps.append(_step("add_equations", f"Add the two equations; the {fmt(e_var)}-terms cancel.", [s1, s2], added, V.lin_implies([s1, s2], [added], syms),
                                    walk=walks.sys_add_walk(s1, s2, added, e_var)))
@@ -246,4 +267,30 @@ def solve_system(texts, problem, var_hint=None) -> Solution:
         sol.answer_latex = rf"{fmt_latex(x)} = {fmt_latex(sx)},\; {fmt_latex(y)} = {fmt_latex(sy)}"
         sol.alt_forms = [f"Point: ({fmt(sx)}, {fmt(sy)})"]
     sol.verified = all(s.verified for s in sol.steps)
-    return sol
+    return sol, default, offer
+
+
+def _cramer_steps(sol, std, r1, r2, x, y, syms, tv):
+    (a1, b1, c1), (a2, b2, c2) = r1, r2
+    par = lambda v: rf"\left({sp.latex(v)}\right)" if v < 0 else sp.latex(v)
+    txt = lambda v: f"({fmt(v)})" if v < 0 else fmt(v)
+    tables = [("D", "Cramer's rule: first the determinant D of the coefficients.", (a1, b1, a2, b2)),
+              ("D_x", "Now Dx: replace the x column of D by the constants.", (c1, b1, c2, b2)),
+              ("D_y", "Now Dy: replace the y column of D by the constants.", (a1, c1, a2, c2))]
+    vals = {}
+    for name, why, (p, q, r, t) in tables:
+        val = vals[name] = sp.simplify(p * t - q * r)
+        plain = name.replace("_", "")
+        tex = (rf"{name} = \begin{{vmatrix}} {sp.latex(p)} & {sp.latex(q)} \\ {sp.latex(r)} & {sp.latex(t)} \end{{vmatrix}}"
+               rf" = {par(p)}\cdot{par(t)} - {par(q)}\cdot{par(r)} = {sp.latex(val)}")
+        before = (fmt(std[0]) + "   ;   " + fmt(std[1]), _sys(std, True)) if name == "D" else (f"D = {fmt(vals['D'])}", f"D = {sp.latex(vals['D'])}")
+        sol.steps.append(Step("cramer_" + plain.lower(), why, before[0], f"{plain} = {txt(p)}·{txt(t)} − {txt(q)}·{txt(r)} = {fmt(val)}",
+                              before[1], tex, val == sp.Matrix([[p, q], [r, t]]).det(),
+                              [sub("Determinant of a 2×2 table: top-left × bottom-right − top-right × bottom-left.")]))
+    sx, sy = vals["D_x"] / vals["D"], vals["D_y"] / vals["D"]
+    sols = [_eq(x, sx), _eq(y, sy)]
+    ok = V.lin_equiv(std, sols, syms) and (tv is None or (sx, sy) == tuple(tv))
+    sol.steps.append(_step("cramer_solve", "Divide: x = Dx / D and y = Dy / D (D is not 0, so there is exactly one solution).",
+                           f"D = {fmt(vals['D'])},  Dx = {fmt(vals['D_x'])},  Dy = {fmt(vals['D_y'])}", sols, ok,
+                           substeps=[sub(f"x = Dx / D = {fmt(vals['D_x'])}/{txt(vals['D'])} = {fmt(sx)}"),
+                                     sub(f"y = Dy / D = {fmt(vals['D_y'])}/{txt(vals['D'])} = {fmt(sy)}")]))

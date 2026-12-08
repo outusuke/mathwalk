@@ -413,6 +413,9 @@ def solve_inequality(l, op, r, x, problem) -> Solution:
     except (TypeError, ValueError):       # a test point outside the domain, e.g. ln(x) at x < 0
         sol = None
     if sol is not None:
+        if deg == 2 and sol.type == "polynomial_inequality":
+            from .ineq_methods import quadratic_methods
+            quadratic_methods(sol, l, op, r, x, truth, problem)
         return sol
     if truth.has(sp.ConditionSet):
         sol = _solve_abs_cases(l, op, r, x, problem)

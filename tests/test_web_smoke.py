@@ -468,3 +468,17 @@ def test_limit_method_picker_switches_steps(page):
     assert "Differentiate the top and the bottom" in page.inner_text("#out")
     assert page.locator(".how:has-text('Table of values')").count() == 1
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_inequality_method_picker_switches_steps(page):
+    solve(page, "x^2-5x+6>0")
+    assert page.locator(".meth").all_inner_texts() == ["Using a sign table", "Using the parabola graph", "By completing the square"]
+    assert page.locator(".meth.on").inner_text() == "Using a sign table"
+    page.click(".meth:has-text('parabola')")
+    page.wait_for_selector(".meth.on:has-text('parabola')")
+    page.click(".alt2")
+    assert "opens upward" in page.inner_text("#out")
+    page.click(".meth:has-text('completing')")
+    page.click(".alt2")
+    assert "absolute value" in page.inner_text("#out")
+    assert not page.errors and no_sideways_scroll(page)

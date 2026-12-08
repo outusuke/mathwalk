@@ -87,6 +87,6 @@ def test_methods_are_in_the_json():
     assert len(d["methods"]) == 4 and d["methods"][0]["steps"][0]["rule"] == "factor"
 
 
-@pytest.mark.parametrize("q", ["2x+3=11", "x^2-5x+6>0", "x^3-1=0", "d/dx x^2", "(x^2-4)/(x-2)=0"])
+@pytest.mark.parametrize("q", ["2x+3=11", "2x+3>5", "x^3-1=0", "d/dx x^2", "(x^2-4)/(x-2)=0"])
 def test_other_problems_have_no_method_picker(q):
     assert solve(q).methods == []

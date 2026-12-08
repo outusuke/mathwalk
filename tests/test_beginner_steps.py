@@ -154,3 +154,30 @@ def test_equal_tangents_drop_angles_where_tan_is_undefined():
 
 def test_equal_functions_never_claim_an_exact_proof():
     assert solve("cos(3x)=cos(x)").check == "sampled"
+
+
+def test_two_absolute_values_split_into_equal_and_opposite():
+    sol = solve("|2x|=|x-3|")
+    assert sol.type == "absolute_value_equation" and sol.verified
+    assert [st.rule for st in sol.steps][:3] == ["abs_equal", "solve_case", "solve_case"]
+    assert sol.answer == "x = -3   or   x = 1"
+
+
+def test_rejected_rational_root_shows_the_zero_denominator():
+    sol = solve("(x+1)/(x-2)=3/(x-2)")
+    st = next(s for s in sol.steps if s.rule == "reject_extraneous")
+    assert sol.type == "rational_equation" and sol.answer == "No solution"
+    assert "= 0, so we cannot divide" in " ".join(t["text"] for t in st.substeps)
+
+
+def test_log_equation_with_equal_logs_keeps_its_explained_path():
+    sol = solve("log(2x+1)=log(x+5)")
+    st = next(s for s in sol.steps if s.rule == "clear_denominator")
+    assert sol.type == "log_equation" and sol.answer == "x = 4"
+    assert "Multiply BOTH sides" in " ".join(t["text"] for t in st.substeps)
+
+
+def test_exponential_back_substitution_solves_each_power():
+    sol = solve("2^(2x)-3*2^x+2=0")
+    st = next(s for s in sol.steps if s.rule == "back_substitute")
+    assert sol.answer == "x = 0   or   x = 1" and "same base" in " ".join(t["text"] for t in st.substeps)

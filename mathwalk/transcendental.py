@@ -335,7 +335,9 @@ def solve_log(eq, x, problem):
     step0 = _eq(lhs_expr, rhs_val)
     if fmt(step0) != fmt(eq):
         sol.steps.append(make_step("collect_logs", "Collect the logarithms on one side and the numbers on the other.",
-                                   eq, step0, V.is_zero(eq.lhs - eq.rhs - (step0.lhs - step0.rhs), positive_logs=True)))
+                                   eq, step0, V.is_zero(eq.lhs - eq.rhs - (step0.lhs - step0.rhs), positive_logs=True),
+                                   substeps=[sub("To combine logarithms we need them all on one side and plain numbers on the other. "
+                                                 "Move terms across with the opposite operation on both sides.", fmt_latex(step0))]))
     def pw(a, c):
         return a if c == 1 else sp.Pow(a, c, evaluate=False)
     pos = [(c, a) for c, a in terms if c > 0]
@@ -367,7 +369,10 @@ def solve_log(eq, x, problem):
         cleared = _eq(sp.expand(num), sp.expand(exp_val * den))
         said, bal = balance(sp.Eq(merged_arg.expr, exp_val, evaluate=False), cleared, "*", den)
         sol.steps.append(make_step("clear_denominator", f"{said}.", expo, cleared,
-                                   V.is_zero(merged_arg.expr - lhs_new, positive_logs=True) and sp.simplify(lhs_new * den - num) == 0 and bal))
+                                   V.is_zero(merged_arg.expr - lhs_new, positive_logs=True) and sp.simplify(lhs_new * den - num) == 0 and bal,
+                                   substeps=[sub(f"There is a fraction with {fmt(den)} in the denominator. Multiply BOTH sides by {fmt(den)} so it cancels.",
+                                                 rf"{fmt_latex(merged_arg.expr)} \cdot {sp.latex(den)} = {fmt_latex(exp_val)} \cdot {sp.latex(den)}"),
+                                             sub("The denominator cancels on the left; on the right we multiply it in.", fmt_latex(cleared))]))
     else:
         cleared = _eq(sp.expand(lhs_new), exp_val)
         if fmt(cleared) != expo:

@@ -7,7 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import solve_linear
 from .quadratic import solve_quadratic
 from . import verify as V
-from .teach import exp_same_base_subs, exp_take_log_subs, expand_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
+from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
 
 def _par(e):
@@ -119,7 +119,13 @@ def solve_rational(eq, x, problem):
             "reject_extraneous", "Throw out any answer that makes a denominator 0.",
             "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
             "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "no valid solutions",
-            all((r in good) == all(sp.simplify(d.subs(x, r)) != 0 for d in dens) for r in roots)))
+            all((r in good) == all(sp.simplify(d.subs(x, r)) != 0 for d in dens) for r in roots),
+            substeps=[sub("We multiplied by an expression with x in it, which can create a fake answer: a value that makes a denominator 0, "
+                          "and dividing by 0 is not allowed.")]
+                     + [sub(f"Test {x} = {fmt(r)}: the denominator {fmt(d)} becomes {fmt(sp.simplify(d.subs(x, r)))}"
+                            + (" = 0, so we cannot divide. Reject it." if sp.simplify(d.subs(x, r)) == 0 else ", which is fine."),
+                            rf"{sp.latex(d, symbol_names={x: chr(92) + 'left(' + sp.latex(r) + chr(92) + 'right)'})} = {sp.latex(sp.simplify(d.subs(x, r)))}")
+                        for r in roots for d in dens if d.has(x) and (sp.simplify(d.subs(x, r)) == 0 or len(dens) == 1)]))
     _check_step(sol, eq, x, good)
     return _finish(sol, eq, x, good)
 
@@ -214,7 +220,11 @@ def _exponential_in_u(eq, x, problem, pw):
                                    "   or   ".join(f"u = {fmt(r)}" for r in pos),
                                    "   or   ".join(f"x = {fmt(r)}" for r in roots),
                                    all(sp.simplify(sp.expand_log(b ** r - q, force=True)) == 0 or abs(complex(sp.N(b ** r - q))) < 1e-9
-                                       for r, q in zip(sorted(roots, key=lambda r: float(sp.N(r))), sorted(pos, key=lambda q: float(sp.N(q)))))))
+                                       for r, q in zip(sorted(roots, key=lambda r: float(sp.N(r))), sorted(pos, key=lambda q: float(sp.N(q))))),
+                                   substeps=[sub(f"u was only a stand-in for {fmt(b ** x)}, so for each value of u we now solve {fmt(b ** x)} = u.")]
+                                   + [t for q in sorted(pos, key=lambda q: float(sp.N(q)))
+                                      for t in [sub(f"For u = {fmt(q)}:")] + (exp_same_base_subs(q, b, sp.log(q, b), x, x)
+                                                                             if sp.simplify(sp.log(q, b)).is_Rational else exp_take_log_subs(q, b, x, x))]))
     _check_step(sol, eq, x, roots)
     sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
     return _finish(sol, eq, x, roots)
@@ -268,9 +278,43 @@ def solve_exponential(eq, x, problem):
     return _finish(sol, eq, x, roots)
 
 
+def _abs_side(e):
+    c, rest = e.as_coeff_Mul()
+    if c > 0 and isinstance(rest, sp.Abs):
+        return c, rest.args[0]
+    return None
+
+
+def _solve_abs_equal(eq, x, problem):
+    sol = Solution(problem=problem, type="absolute_value_equation")
+    (c1, P), (c2, Q) = _abs_side(eq.lhs), _abs_side(eq.rhs)
+    P, Q = sp.expand(c1 * P), sp.expand(c2 * Q)
+    if P == Q or P == -Q:
+        return None
+    e1, e2 = _eq(P, Q), _eq(P, -Q)
+    sol.steps.append(make_step(
+        "abs_equal", "|A| = |B| means A = B or A = −B. Split into two equations.", eq, [e1, e2], V.equiv(eq, [e1, e2], x, V.R),
+        substeps=([sub("A number in front of an absolute value can move inside it: 2|x| = |2x|, because the distance is simply doubled.", fmt_latex(eq))]
+                  if c1 != 1 or c2 != 1 else []) + [sub("|A| is the distance of A from 0. Two numbers are the same distance from 0 when they are equal or when they are opposites (like 3 and −3).",
+                      r"|A| = |B| \;\Rightarrow\; A = B \;\text{ or }\; A = -B"),
+                  sub(f"Here A = {fmt(P)} and B = {fmt(Q)}. First case: A = B.", fmt_latex(e1)),
+                  sub("Second case: A equals the OPPOSITE of B. Put a minus sign in front of the whole of B.", fmt_latex(e2))]))
+    roots = []
+    for e in (e1, e2):
+        r, subs = _inner(e, x)
+        roots += r
+        sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
+                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
+    roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: (sp.re(sp.N(r)), sp.im(sp.N(r)))))
+    _check_step(sol, eq, x, roots)
+    return _finish(sol, eq, x, roots)
+
+
 def solve_abs(eq, x, problem):
     sol = Solution(problem=problem, type="absolute_value_equation")
     ab = list((eq.lhs - eq.rhs).atoms(sp.Abs))
+    if len(ab) == 2 and _abs_side(eq.lhs) and _abs_side(eq.rhs):
+        return _solve_abs_equal(eq, x, problem)
     if len(ab) != 1:
         return None
     A = ab[0]

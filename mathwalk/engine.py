@@ -8,6 +8,7 @@ from .errors import SOFT_ERRORS
 from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
 from .complex_equation import solve_complex_equation
+from .complex_expression import solve_complex_expression
 from .linear import solve_linear
 from .models import Solution, make_step, sub, fmt, fmt_latex, decimal_mode
 from .parser import ParseError, has_decimals, i_as_unit, imaginary_unit_active, normalize, parse, parse_equation, reads_i_as_unit
@@ -176,6 +177,10 @@ def _solve(problem: str, var: str | None = None) -> Solution:
 
     # ---- plain expressions -------------------------------------------------
     expr = parse(text)
+    if imaginary_unit_active():
+        done = solve_complex_expression(text, problem)
+        if done is not None:
+            return done
     if not expr.free_symbols and not _typed_symbols(text):
         return solve_arithmetic(text)
     return _simplify_expression(expr, problem)

@@ -23,6 +23,7 @@ button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:v
 .keys button{flex:1 0 auto;min-width:44px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:1.1rem}
 @media (pointer:coarse){.keys{display:flex}.ex button{padding:9px 12px;font-size:.9rem}}
 math-field{flex:1;min-width:0;padding:8px 12px;font-size:1.4rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);--caret-color:var(--accent)}
+math-field::part(menu-toggle){display:none}
 math-field:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
 .live{margin:10px 2px 0;min-height:1.9em;overflow-x:auto;overflow-y:hidden;color:var(--text);font-size:1.15rem}
 .share{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
@@ -540,7 +541,9 @@ function loadEditor(){
       mf = document.createElement("math-field"); mf.setAttribute("aria-label", "Problem to solve"); mf.hidden = true;
       mf.addEventListener("input", () => $("live").textContent = "");
       mf.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); e.stopPropagation(); submit(); } }, true);
-      $("q").after(mf); ok();
+      $("q").after(mf);
+      mf.menuItems = [];        // its menu offers matrices, colours and text mode, none of which the solver reads
+      ok();
     };
     document.head.appendChild(s);
   });

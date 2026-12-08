@@ -305,7 +305,7 @@ class _Conv:
         elif tok == "_":
             raise ParseError("Subscripts are not supported here.")
         else:
-            raise ParseError(f"{tok!r} is not supported.")
+            raise ParseError(f"{tok} is not supported.")
 
     def bars(self, pieces):
         inner = _join(pieces)

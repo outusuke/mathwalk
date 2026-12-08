@@ -605,3 +605,13 @@ def test_switching_the_editor_off_keeps_the_problem_and_the_choice_is_remembered
     page.reload()
     page.wait_for_selector("math-field", state="visible")
     assert not page.is_visible("#q")
+
+
+def test_editor_has_no_menu_button_and_right_click_opens_nothing(page):
+    page.goto(page.base)
+    page.click("#editor")
+    page.wait_for_selector("math-field", state="visible")
+    assert page.evaluate("getComputedStyle(document.querySelector('math-field').shadowRoot.querySelector('[part=menu-toggle]')).display") == "none"
+    page.locator("math-field").click(button="right")
+    page.wait_for_timeout(300)
+    assert page.locator("[role=menu]").count() == 0

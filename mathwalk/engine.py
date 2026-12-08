@@ -292,6 +292,16 @@ def _constant_relation(text, l, op, r, problem):
     return _with_domain(sol, text)
 
 
+def _euler_step(text, eq):
+    left, right = normalize(text).split("=", 1)
+    with i_as_unit(False):   # keep i as a plain symbol so the step can show the problem as typed
+        typed = sp.Eq(parse(left, evaluate=False), parse(right), evaluate=False)
+    value = (typed.lhs - typed.rhs).xreplace({sp.Symbol("i"): sp.I})
+    same = abs(complex(sp.N(value)) - complex(sp.N(eq.lhs - eq.rhs))) < 1e-9
+    return make_step("euler_formula", "Euler's formula, e^(i*t) = cos(t) + i*sin(t), turns each power of e with an i "
+                     "in it into an ordinary complex number.", typed, eq, same)
+
+
 def _constant_equation(eq, text, problem, as_unit=None):
     """Both sides are numbers (the unknown cancelled, as in x - x = 1, or was multiplied by 0)."""
     left, right = normalize(text).split("=", 1)
@@ -305,6 +315,8 @@ def _constant_equation(eq, text, problem, as_unit=None):
         raise UnsupportedProblem("Could not decide whether the two sides are equal.")
     after = "true" if equal else "false"
     sol = Solution(problem=problem, type="equation")
+    if imaginary_unit_active() and reads_i_as_unit(text):
+        sol.steps.append(_euler_step(text, eq))
     note = "i is the imaginary unit here, and no unknown is left, so compare the two sides as complex numbers."
     sol.steps.append(make_step("compare_sides", note if imaginary else "No unknown is left, so just compare the two sides.",
                                eq, after, equal == numerically_equal))

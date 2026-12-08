@@ -37,6 +37,12 @@ def test_euler_identities_are_checked_as_complex_numbers(q):
     assert s.answer == "True" and s.verified
 
 
+def test_euler_identity_shows_the_power_of_e_before_comparing():
+    s = solve("e^(i*pi)+1=0")
+    assert [st.rule for st in s.steps] == ["euler_formula", "compare_sides"]
+    assert "e^{" in s.steps[0].before_latex and s.steps[0].verified
+
+
 def test_false_complex_identity_is_reported_false():
     assert solve("e^(i*pi/3)=1/2").answer == "False"
 

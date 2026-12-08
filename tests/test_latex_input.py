@@ -57,6 +57,7 @@ def test_editor_latex_becomes_plain_text(tex, text):
     (r"\lim_{x\to0}\frac{\sin x}{x}", "lim x->0 sin(x)/x"),
     (r"\frac{x+1}{x-1}\ge0", "(x+1)/(x-1)>=0"),
     (r"x+y=5\\x-y=1", "x+y=5, x-y=1"),
+    (r"e^{}\left(i\pi\right)+1=0", "e^(i*pi)+1=0"),
 ])
 def test_converted_text_solves_like_the_typed_problem(tex, plain):
     assert solve(f(tex)).answer == solve(plain).answer
@@ -70,6 +71,11 @@ def test_converted_text_solves_like_the_typed_problem(tex, plain):
     (r"\sin x^2", "brackets"),
     (r"\text{solve}", "words"),
     (r"\imaginaryI+1", "real only"),
+    (r"x^{}+1=0", "exponent is empty"),
+    (r"x^{}|x|", "exponent is empty"),
+    (r"\frac{}{2}", "numerator is empty"),
+    (r"\frac{1}{}", "denominator is empty"),
+    (r"\sqrt{}", "root is empty"),
     (r"x^2\frac{d}{dx}", "come first"),
     (r"\int_0 x\,dx", "both limits"),
     (r"\left[x\right]", "round brackets"),

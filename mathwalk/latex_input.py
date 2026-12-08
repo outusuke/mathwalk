@@ -118,6 +118,23 @@ class _Conv:
     def sub(self, toks) -> str:
         return _Conv(toks).text()
 
+    def exponent(self) -> str:
+        """The exponent box; an empty box followed by a bracket group is how typing e^(x) can land, so the group is the exponent."""
+        toks = self.braced()
+        if self.sub(toks) or self.peek() not in ("(", r"\left"):
+            return self.filled(toks, "exponent")
+        group = []
+        self.piece(self.eat(), group)
+        if not group or group[0][0] != "group":
+            return self.filled(toks, "exponent")
+        return group[0][1][1:-1]
+
+    def filled(self, toks, what) -> str:
+        text = self.sub(toks)
+        if not text:
+            raise ParseError(f"The {what} is empty. Type it inside its box, not after it.")
+        return text
+
     def braced(self):
         """The tokens inside the next {...}, or the next single token."""
         tok = self.eat()
@@ -170,7 +187,7 @@ class _Conv:
         exp = base = None
         while self.peek() in ("^", "_"):
             mark = self.eat()
-            arg = self.sub(self.braced())
+            arg = self.filled(self.braced(), "exponent" if mark == "^" else "subscript")
             if mark == "^":
                 exp = arg
             else:
@@ -258,7 +275,7 @@ class _Conv:
         elif tok == "^":
             base = self.operand(out, "power")
             text = _bracket(base[1], base[0] in ("num", "atom", "group", "call", "abs"))
-            exp = self.sub(self.braced())
+            exp = self.exponent()
             out.append(("pow", f"{text}^{_bracket(exp, _atomic(exp))}"))
         elif tok == "!":
             base = self.operand(out, "factorial")
@@ -270,7 +287,7 @@ class _Conv:
                 self.head(out, "derivative")
                 out.append(("head", d))
             else:
-                n, m = self.sub(num), self.sub(den)
+                n, m = self.filled(num, "numerator"), self.filled(den, "denominator")
                 out.append(("frac", f"{_bracket(n, not _scan(n, '+-'))}/{_bracket(m, _tight(m))}"))
         elif tok == r"\sqrt":
             index = None
@@ -280,7 +297,7 @@ class _Conv:
                 if end < 0:
                     raise ParseError("The square bracket after the root sign is not closed.")
                 index, self.i = self.sub(self.t[self.i:end]), end + 1
-            inner = self.sub(self.braced())
+            inner = self.filled(self.braced(), "root")
             out.append(("call", f"root({inner}, {index})" if index else f"sqrt({inner})"))
         elif tok in (r"\mathrm", r"\operatorname"):
             self.named(self.braced(), out)

@@ -176,6 +176,9 @@ def _solve_sin_cos(eq, x, problem):
     sol.answer, sol.answer_latex, sol.alt_forms = sub_sol.answer, sub_sol.answer_latex, sub_sol.alt_forms
     sol.check = sub_sol.check
     sol.verified = all(st.verified for st in sol.steps)
+    if rest == 0:
+        from .trig_methods import add_tan_method
+        add_tan_method(sol, eq, x, problem, a, b, arg)
     return sol
 
 
@@ -261,6 +264,8 @@ def _solve_trig_poly(eq, x, problem):
     if not (ok and proved):
         sol.check = V.sampled(ok)
     sol.verified = all(s_.verified for s_ in sol.steps)
+    from .trig_methods import add_factoring_method
+    add_factoring_method(sol, eq, x, problem, g, u, t, roots)
     return sol
 
 

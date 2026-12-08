@@ -512,3 +512,13 @@ def test_integral_method_picker_switches_steps(page):
     page.click(".alt2")
     assert "Substitute u = sin(x)" in page.inner_text("#out")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_trig_method_picker_switches_steps(page):
+    solve(page, "sin(x)=cos(x)")
+    assert page.locator(".meth").all_inner_texts() == ["By combining into one sine", "By dividing by cos"]
+    page.click(".meth:has-text('dividing by cos')")
+    page.wait_for_selector(".meth.on:has-text('dividing by cos')")
+    page.click(".alt2")
+    assert "never 0 here" in page.inner_text("#out")
+    assert not page.errors and no_sideways_scroll(page)

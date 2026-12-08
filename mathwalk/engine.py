@@ -169,7 +169,10 @@ def _solve(problem: str, var: str | None = None) -> Solution:
 def _solve_equation(text, var, problem):
     eq = parse_equation(text)
     if sp.Symbol("i") in eq.free_symbols and eq.has(sp.exp) and eq.has(sp.pi):
-        raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
+        as_unit = sp.Eq(eq.lhs.subs(sp.Symbol("i"), sp.I), eq.rhs.subs(sp.Symbol("i"), sp.I), evaluate=False)
+        if as_unit.free_symbols:
+            raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
+        return _constant_equation(eq, text, problem, as_unit)
     if not (eq.lhs.free_symbols | eq.rhs.free_symbols) and var is None:
         return _constant_equation(eq, text, problem)
     x = _pick_var(eq.lhs + eq.rhs, var)
@@ -273,20 +276,23 @@ def _constant_relation(text, l, op, r, problem):
     return _with_domain(sol, text)
 
 
-def _constant_equation(eq, text, problem):
+def _constant_equation(eq, text, problem, as_unit=None):
     """Both sides are numbers (the unknown cancelled, as in x - x = 1, or was multiplied by 0)."""
     left, right = normalize(text).split("=", 1)
     typed_unknown = bool(parse(left, evaluate=False).free_symbols | parse(right, evaluate=False).free_symbols)
-    diff = eq.lhs - eq.rhs
-    equal = sp.simplify(diff) == 0
+    imaginary = as_unit is not None
+    both = eq if as_unit is None else as_unit
+    diff = both.lhs - both.rhs
+    equal = sp.simplify(sp.expand_complex(diff) if imaginary else diff) == 0
     numerically_equal = abs(complex(sp.N(diff))) < 1e-9
     if numerically_equal and not equal:
         raise UnsupportedProblem("Could not decide whether the two sides are equal.")
     after = "true" if equal else "false"
     sol = Solution(problem=problem, type="equation")
-    sol.steps.append(make_step("compare_sides", "No unknown is left, so just compare the two sides.", eq, after,
-                               equal == numerically_equal))
-    if typed_unknown:
+    note = "i is the imaginary unit here, and no unknown is left, so compare the two sides as complex numbers."
+    sol.steps.append(make_step("compare_sides", note if imaginary else "No unknown is left, so just compare the two sides.",
+                               eq, after, equal == numerically_equal))
+    if typed_unknown and not imaginary:
         sol.answer = sol.answer_latex = "All real numbers" if equal else "No solution"
     else:
         sol.answer = sol.answer_latex = "True" if equal else "False"

@@ -31,10 +31,19 @@ def test_plus_minus_is_refused_not_misread():
         solve("x = (-b ± √(b² - 4ac)) / 2a", var="x")
 
 
-@pytest.mark.parametrize("q", ["e^(i*pi)+1=0", "e^(iπ) + 1 = 0"])
-def test_euler_identity_is_not_solved_as_a_real_equation(q):
+@pytest.mark.parametrize("q", ["e^(i*pi)+1=0", "e^(iπ) + 1 = 0", "e^(2*i*pi)=1", "e^(i*pi/3)=1/2+sqrt(3)*i/2"])
+def test_euler_identities_are_checked_as_complex_numbers(q):
+    s = solve(q)
+    assert s.answer == "True" and s.verified
+
+
+def test_false_complex_identity_is_reported_false():
+    assert solve("e^(i*pi/3)=1/2").answer == "False"
+
+
+def test_euler_with_an_unknown_is_still_refused():
     with pytest.raises(UnsupportedProblem, match="imaginary unit"):
-        solve(q)
+        solve("e^(i*pi)=x")
 
 
 def test_i_is_still_an_ordinary_letter_elsewhere():

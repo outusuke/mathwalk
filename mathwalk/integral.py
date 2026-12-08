@@ -309,15 +309,73 @@ def solve_integral(expr, x, problem, limits=None) -> Solution:
         from .engine import UnsupportedProblem
         raise UnsupportedProblem("The function is not continuous on that interval, so this is an improper integral "
                                  "(it may diverge). This solver does not handle those.")
+    try:
+        rule = integral_steps(expr, x)
+    except SOFT_ERRORS:
+        rule = None
+    sol = _integral_by_rule(expr, x, problem, limits, rule)
+    leaves = _leaf_rules(rule)
+    if len(leaves) > 1 and sol.detailed and sol.steps and sol.steps[0].rule != "solve_with_cas":
+        _add_methods(sol, expr, x, problem, limits, leaves)
+    return sol
+
+
+def _leaf_rules(rule):
+    if type(rule).__name__ != "AlternativeRule":
+        return [rule]
+    return [leaf for a in rule.alternatives for leaf in _leaf_rules(a)]
+
+
+def _method_title(rule):
+    n = type(rule).__name__
+    if n == "URule":
+        return f"By substitution (u = {fmt(_disp(rule.u_func))})"
+    if n == "PartsRule":
+        return "By parts"
+    if n == "RewriteRule":
+        return f"By rewriting as {fmt(_disp(rule.rewritten))}"
+    return f"By the {n.replace('Rule', '').lower()} rule"
+
+
+def _only_reshapes_denominator(rule, expr, x):
+    if type(rule).__name__ != "RewriteRule":
+        return False
+    (n0, d0), (n1, d1) = sp.fraction(expr), sp.fraction(rule.rewritten)
+    return d0.has(x) and sp.expand(d0 - d1) == 0 and sp.expand(n0 - n1) == 0
+
+
+def _add_methods(sol, expr, x, problem, limits, leaves):
+    seen = {tuple((st.rule, st.after) for st in sol.steps)}
+    found = [(_method_title(leaves[0]), sol)]
+    for leaf in leaves[1:]:
+        if _only_reshapes_denominator(leaf, expr, x):
+            continue
+        alt = _integral_by_rule(expr, x, problem, limits, leaf, alternative=True)
+        sig = alt and tuple((st.rule, st.after) for st in alt.steps)
+        if alt is None or not alt.verified or sig in seen:
+            continue
+        seen.add(sig)
+        found.append((_method_title(leaf), alt))
+    if len(found) < 2:
+        return
+    for i, (title, done) in enumerate(found[:4]):
+        done.finalize()
+        sol.methods.append({"key": f"method{i + 1}", "title": title, "default": done is sol, "steps": done.steps,
+                            "answer": done.answer, "answer_latex": done.answer_latex, "check": done.check})
+
+
+def _integral_by_rule(expr, x, problem, limits, rule, alternative=False):
     sol = Solution(problem=problem, type="definite_integral" if limits else "indefinite_integral")
     w = _Walker()
     try:
-        w.emit(integral_steps(expr, x))
-        F = manualintegrate(expr, x)
+        if rule is None:
+            raise ValueError("no manual integration rule")
+        w.emit(rule)
+        F = rule.eval() if alternative else manualintegrate(expr, x)
         if F.has(sp.Integral):
             raise ValueError("incomplete")
     except SOFT_ERRORS:
-        return _integral_by_cas(expr, x, limits, sol)
+        return None if alternative else _integral_by_cas(expr, x, limits, sol)
     sol.steps = w.steps
     ok = sp.simplify(sp.diff(F, x) - expr) == 0
     Fs = _abs_logs(F, x, expr)

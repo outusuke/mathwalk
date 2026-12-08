@@ -502,3 +502,13 @@ def test_derivative_method_picker_switches_steps(page):
     page.click(".alt2")
     assert "Multiply out the brackets first" in page.inner_text("#out")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_integral_method_picker_switches_steps(page):
+    solve(page, "integrate sin(x)cos(x)")
+    assert page.locator(".meth").all_inner_texts() == ["By substitution (u = cos(x))", "By substitution (u = sin(x))"]
+    page.click(".meth:has-text('u = sin')")
+    page.wait_for_selector(".meth.on:has-text('u = sin')")
+    page.click(".alt2")
+    assert "Substitute u = sin(x)" in page.inner_text("#out")
+    assert not page.errors and no_sideways_scroll(page)

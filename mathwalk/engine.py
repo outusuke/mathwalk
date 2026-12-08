@@ -9,7 +9,7 @@ from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
 from .complex_equation import solve_complex_equation
 from .linear import solve_linear
-from .models import Solution, make_step, fmt, fmt_latex, decimal_mode
+from .models import Solution, make_step, sub, fmt, fmt_latex, decimal_mode
 from .parser import ParseError, has_decimals, i_as_unit, imaginary_unit_active, normalize, parse, parse_equation, reads_i_as_unit
 from .simplify import simpler_form, same_expr_real
 from .quadratic import solve_quadratic
@@ -292,14 +292,32 @@ def _constant_relation(text, l, op, r, problem):
     return _with_domain(sol, text)
 
 
+def _euler_working(t):
+    c, s_ = sp.cos(t), sp.sin(t)
+    tl, cl, sl = sp.latex(t), sp.latex(c), sp.latex(s_)
+    el = sp.latex(sp.I * t)
+    tl = rf"\left({tl}\right)" if t.could_extract_minus_sign() else tl
+    sl = rf"\left({sl}\right)" if s_.could_extract_minus_sign() else sl
+    value = sp.expand_complex(sp.exp(sp.I * t))
+    return [
+        sub("Write the power of e as cosine plus i times sine.", rf"e^{{{el}}} = \cos {tl} + i\sin {tl}"),
+        sub("Evaluate the cosine and the sine.", rf"= {cl} + i\cdot {sl}"),
+        sub("Simplify.", rf"= {sp.latex(value)}"),
+    ]
+
+
 def _euler_step(text, eq):
     left, right = normalize(text).split("=", 1)
     with i_as_unit(False):   # keep i as a plain symbol so the step can show the problem as typed
         typed = sp.Eq(parse(left, evaluate=False), parse(right), evaluate=False)
-    value = (typed.lhs - typed.rhs).xreplace({sp.Symbol("i"): sp.I})
+    i = sp.Symbol("i")
+    powers = {p for side in (typed.lhs, typed.rhs) for p in side.atoms(sp.Pow)
+              if p.base == sp.E and p.exp.has(i) and not (p.exp.free_symbols - {i})}
+    working = [line for p in sorted(powers, key=sp.default_sort_key) for line in _euler_working(sp.simplify(p.exp / i))]
+    value = (typed.lhs - typed.rhs).xreplace({i: sp.I})
     same = abs(complex(sp.N(value)) - complex(sp.N(eq.lhs - eq.rhs))) < 1e-9
     return make_step("euler_formula", "Euler's formula, e^(i*t) = cos(t) + i*sin(t), turns each power of e with an i "
-                     "in it into an ordinary complex number.", typed, eq, same)
+                     "in it into an ordinary complex number.", typed, eq, same, substeps=working)
 
 
 def _constant_equation(eq, text, problem, as_unit=None):

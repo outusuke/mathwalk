@@ -43,6 +43,12 @@ def test_euler_identity_shows_the_power_of_e_before_comparing():
     assert "e^{" in s.steps[0].before_latex and s.steps[0].verified
 
 
+def test_euler_step_works_out_cosine_and_sine():
+    lines = [x["latex"] for x in solve("e^(i*pi)+1=0").steps[0].substeps]
+    assert lines == [r"e^{i \pi} = \cos \pi + i\sin \pi", r"= -1 + i\cdot 0", "= -1"]
+    assert r"\frac{\sqrt{3} i}{2}" in solve("e^(i*pi/3)=1/2").steps[0].substeps[-1]["latex"]
+
+
 def test_false_complex_identity_is_reported_false():
     assert solve("e^(i*pi/3)=1/2").answer == "False"
 

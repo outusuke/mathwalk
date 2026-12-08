@@ -457,3 +457,14 @@ def test_system_method_picker_switches_steps(page):
     assert "determinant" in page.inner_text("#out")
     assert "x=2,y=3" in page.inner_text(".answer").replace(" ", "").replace("\n", "")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_limit_method_picker_switches_steps(page):
+    solve(page, "lim x->2 (x^2-4)/(x-2)")
+    assert page.locator(".meth").all_inner_texts() == ["By factoring and cancelling", "Using L'Hôpital's rule"]
+    page.click(".meth:has-text('Hôpital')")
+    page.wait_for_selector(".meth.on:has-text('Hôpital')")
+    page.click(".alt2")
+    assert "Differentiate the top and the bottom" in page.inner_text("#out")
+    assert page.locator(".how:has-text('Table of values')").count() == 1
+    assert not page.errors and no_sideways_scroll(page)

@@ -53,7 +53,7 @@ print(sol.to_json())    # JSON
 
 Every step in the JSON has `rule`, `explain`, `before`, `after`, LaTeX versions of both, `check` and `verified`. It also has `walk`, a list of frames for the "Show how" pager. Frames are plain JSON, so a client can draw them itself.
 
-A quadratic equation or a 2×2 linear system with one solution also has `methods`: a list of the ways to solve it (quadratics: `factoring` when it factors over the rationals, `formula`, `pq`, `square`; systems: `substitution`, `elimination`, `cramer`). Each entry has `key`, `title`, `default`, its own `steps`, `answer`, `answer_latex` and `check`. The top-level `steps` are the default method's. Other problems have an empty list. The web page shows a picker when there is more than one.
+A quadratic equation, a 2×2 linear system with one solution, or a limit that can be done two ways also has `methods`: a list of the ways to solve it (quadratics: `factoring` when it factors over the rationals, `formula`, `pq`, `square`; systems: `substitution`, `elimination`, `cramer`; limits: `factor` or `highest_power`, and `lhopital`). Each entry has `key`, `title`, `default`, its own `steps`, `answer`, `answer_latex` and `check`. The top-level `steps` are the default method's. Other problems have an empty list. The web page shows a picker when there is more than one.
 
 `check` says how the step was checked:
 

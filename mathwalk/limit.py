@@ -1,4 +1,4 @@
-"""Limits: direct substitution, factor-and-cancel, leading-term (at infinity), L'Hôpital.
+"""Limits: direct substitution, factor-and-cancel, leading-term (at infinity), L'Hôpital (also offered as an alternative).
 Every answer is compared with sympy.limit (both sides for two-sided limits)."""
 from __future__ import annotations
 
@@ -116,12 +116,35 @@ class _Unsound(Exception):
 
 def solve_limit(f, x, a, d, problem) -> Solution:
     try:
-        return _solve_limit_steps(f, x, a, d, problem)
+        sol = _solve_limit_steps(f, x, a, d, problem)
     except _Unsound:
         return _solve_limit_steps(f, x, a, d, problem, cas_only=True)
+    _add_lhopital_method(sol, f, x, a, d, problem)
+    return sol
 
 
-def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
+_FIRST_METHOD = {"factor_and_cancel": ("factor", "By factoring and cancelling"),
+                 "divide_by_highest_power": ("highest_power", "By dividing by the highest power")}
+
+
+def _add_lhopital_method(sol, f, x, a, d, problem):
+    rules = [st.rule for st in sol.steps]
+    first = next((m for r, m in _FIRST_METHOD.items() if r in rules), None)
+    if first is None or not sol.detailed:
+        return
+    try:
+        alt = _solve_limit_steps(f, x, a, d, problem, method="lhopital")
+    except _Unsound:
+        return
+    if not (alt.detailed and alt.verified and "lhopital" in [st.rule for st in alt.steps]):
+        return
+    for (key, title), other in ((first, sol), (("lhopital", "Using L'Hôpital's rule"), alt)):
+        other.finalize()
+        sol.methods.append({"key": key, "title": title, "default": other is sol, "steps": other.steps,
+                            "answer": other.answer, "answer_latex": other.answer_latex, "check": other.check})
+
+
+def _solve_limit_steps(f, x, a, d, problem, cas_only=False, method=None) -> Solution:
     sol = Solution(problem=problem, type="limit")
     truth = true_limit(f, x, a, d)
     steps = sol.steps
@@ -170,7 +193,7 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
 
     num, den = sp.fraction(sp.together(cur))
     # 2) at infinity, rational function --------------------------------------
-    if at_inf and den.has(x):
+    if at_inf and den.has(x) and method != "lhopital":
         try:
             pn, pd = sp.Poly(num, x), sp.Poly(den, x)
         except sp.PolynomialError:
@@ -197,7 +220,7 @@ def _solve_limit_steps(f, x, a, d, problem, cas_only=False) -> Solution:
             return finish(res)
 
     # 3) 0/0 at a finite point: factor and cancel ----------------------------
-    if den.has(x) and not at_inf:
+    if den.has(x) and not at_inf and method != "lhopital":
         n0, d0 = _sub_at(num, x, a), _sub_at(den, x, a)
         if n0 == 0 and d0 == 0:
             try:

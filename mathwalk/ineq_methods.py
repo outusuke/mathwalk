@@ -4,7 +4,7 @@ from __future__ import annotations
 import sympy as sp
 
 from . import verify as V
-from .inequality import _FLIP, _LATEX, _OPS, _finish, _rel, R, set_ineq_text, set_interval_text
+from .inequality import _FLIP, _LATEX, _OPS, _finish, _rel, R, set_ineq_text
 from .models import Solution, Step, fmt, fmt_latex, sub
 from .quadratic import _abc_substeps, _disc_substeps
 from .walks import ineq_answer_frame

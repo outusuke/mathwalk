@@ -454,4 +454,7 @@ def solve_polynomial(eq, x, problem):
                                    V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
     roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
     _check_step(sol, eq, x, roots)
-    return _finish(sol, eq, x, roots, how="complex")
+    sol = _finish(sol, eq, x, roots, how="complex")
+    from .poly_substitution import add_method
+    add_method(sol, eq, x, problem)
+    return sol

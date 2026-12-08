@@ -473,7 +473,7 @@ function render(all, pick){
   const ms = all.methods || [], cur = ms.find(m => m.key === pick) || ms.find(m => m.default);
   const d = cur ? {...all, steps: cur.steps, answer: cur.answer, answer_latex: cur.answer_latex, check: cur.check} : all;
   if(ms.length > 1){
-    const mc = card(), mh = document.createElement("div"); mh.className = "n note"; mh.textContent = {linear_system: "Solve the system of equations", limit: "Find the limit", polynomial_inequality: "Solve the inequality"}[all.type] || "Solve the quadratic equation";
+    const mc = card(), mh = document.createElement("div"); mh.className = "n note"; mh.textContent = {linear_system: "Solve the system of equations", limit: "Find the limit", polynomial_inequality: "Solve the inequality", polynomial_equation: "Solve the equation"}[all.type] || "Solve the quadratic equation";
     mc.appendChild(mh);
     ms.forEach(m => { const b = document.createElement("button"); b.className = "meth" + (m === cur ? " on" : "");
       b.textContent = m.title; b.onclick = () => render(all, m.key); mc.appendChild(b); });

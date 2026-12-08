@@ -482,3 +482,13 @@ def test_inequality_method_picker_switches_steps(page):
     page.click(".alt2")
     assert "absolute value" in page.inner_text("#out")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_polynomial_method_picker_switches_steps(page):
+    solve(page, "x^4-5x^2+4=0")
+    assert page.locator(".meth").all_inner_texts() == ["By factoring", "By substitution"]
+    page.click(".meth:has-text('substitution')")
+    page.wait_for_selector(".meth.on:has-text('substitution')")
+    page.click(".alt2")
+    assert "quadratic equation in u" in page.inner_text("#out")
+    assert not page.errors and no_sideways_scroll(page)

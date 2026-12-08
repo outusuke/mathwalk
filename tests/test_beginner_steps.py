@@ -181,3 +181,22 @@ def test_exponential_back_substitution_solves_each_power():
     sol = solve("2^(2x)-3*2^x+2=0")
     st = next(s for s in sol.steps if s.rule == "back_substitute")
     assert sol.answer == "x = 0   or   x = 1" and "same base" in " ".join(t["text"] for t in st.substeps)
+
+
+def test_two_square_roots_are_removed_one_at_a_time():
+    sol = solve("sqrt(x+1)+sqrt(x)=2")
+    assert sol.type == "radical_equation" and sol.verified and sol.answer == "x = 9/16"
+    assert [st.rule for st in sol.steps] == ["isolate_radical", "square_both_sides", "isolate_radical",
+                                             "square_both_sides", "solve_polynomial", "check"]
+    squared = next(s for s in sol.steps if s.rule == "square_both_sides")
+    assert "TWO parts" in " ".join(t["text"] for t in squared.substeps)
+
+
+def test_two_square_roots_reject_fake_answers():
+    sol = solve("sqrt(x)-sqrt(x+1)=1")
+    assert sol.type == "radical_equation" and sol.answer == "No solution" and sol.verified
+
+
+def test_two_square_roots_that_cancel_after_one_squaring():
+    sol = solve("3sqrt(x)-sqrt(x+8)=0")
+    assert sol.type == "radical_equation" and sol.answer == "x = 1" and len(sol.steps) == 4

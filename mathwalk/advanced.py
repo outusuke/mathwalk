@@ -130,11 +130,74 @@ def solve_rational(eq, x, problem):
     return _finish(sol, eq, x, good)
 
 
+def _solve_two_radicals(eq, x, problem, rads):
+    sol = Solution(problem=problem, type="radical_equation")
+    f = sp.expand(eq.lhs - eq.rhs)
+    r1, r2 = sorted(rads, key=fmt)
+    a1, a2 = f.coeff(r1), f.coeff(r2)
+    rest = sp.expand(f - a1 * r1 - a2 * r2)
+    if 0 in (a1, a2) or a1.has(x) or a2.has(x) or rest.has(r1) or rest.has(r2) or sp.Poly(rest, x).degree() > 2:
+        return None
+    p, q = sp.expand(-rest / a1), sp.expand(-a2 / a1)
+    iso = _eq(r1, p + q * r2)
+    if iso != eq:
+        sol.steps.append(make_step("isolate_radical", f"Get one square root, {fmt(r1)}, alone on one side.", eq, iso, V.equiv(eq, iso, x, V.R),
+                                   substeps=[sub("With two roots we cannot remove both at once. First get ONE root alone, and leave the other root on the other side.", fmt_latex(iso))]))
+    rhs1 = sp.expand(iso.rhs ** 2)
+    sq1 = _eq(sp.expand(r1.base), rhs1)
+    sol.steps.append(make_step(
+        "square_both_sides", "Square both sides. One square root disappears.", iso, sq1, V.implies(iso, sq1, x, V.R),
+        substeps=[sub("Squaring undoes a square root: (√A)² = A.", r"\left(\sqrt{A}\right)^2 = A"),
+                  sub(f"Left side: ({fmt(r1)})² = {fmt(r1.base)}.", rf"\left({sp.latex(r1)}\right)^2 = {sp.latex(r1.base)}"),
+                  sub("Right side is a bracket with TWO parts, so squaring it makes a middle term: (a + b)² = a² + 2ab + b². "
+                      "Do not square each part separately.", r"(a+b)^2 = a^2 + 2ab + b^2"),
+                  sub(f"Here a = {fmt(p)} and b = {fmt(q * r2)}, so we get {fmt(rhs1)}. The middle term still contains a square root.",
+                      rf"\left({sp.latex(iso.rhs)}\right)^2 = {sp.latex(rhs1)}")]))
+    A = rhs1.coeff(r2)
+    if A.has(r2):
+        return None
+    if A == 0:
+        sq2 = sq1
+        sol.steps[-1].substeps.append(sub("Both square roots disappeared, so this is already an ordinary equation. Remember to check at the end.", fmt_latex(sq1)))
+    else:
+        other = sp.expand(rhs1 - A * r2)
+        D = sp.expand(sq1.lhs - other)
+        if not A.has(x):
+            iso2 = _eq(r2, sp.expand(D / A))
+            sol.steps.append(make_step("isolate_radical", f"Get the remaining square root, {fmt(r2)}, alone.", sq1, iso2, V.equiv(sq1, iso2, x, V.R),
+                                       substeps=[sub("Move everything without a root to the other side (opposite operation on both sides).", fmt_latex(_eq(A * r2, D))),
+                                                 sub(f"Divide both sides by {fmt(A)} so the root has no number in front.", fmt_latex(iso2))]))
+        else:
+            iso2 = _eq(A * r2, D)
+            sol.steps.append(make_step("isolate_radical", f"Get the remaining square root, {fmt(r2)}, alone on one side.", sq1, iso2, V.equiv(sq1, iso2, x, V.R),
+                                       substeps=[sub("Move everything without a root to the other side (opposite operation on both sides).", fmt_latex(iso2))]))
+        lhs2 = sp.expand(iso2.lhs ** 2)
+        rhs2 = sp.expand(iso2.rhs ** 2)
+        sq2 = _eq(lhs2, rhs2)
+        sol.steps.append(make_step(
+            "square_both_sides", "Square both sides again to remove the last square root.", iso2, sq2, V.implies(iso2, sq2, x, V.R),
+            substeps=[sub(f"Square the WHOLE of each side. Left: ({fmt(iso2.lhs)})² = {fmt(lhs2)}. Right: ({fmt(iso2.rhs)})² = {fmt(rhs2)}.",
+                          rf"\left({sp.latex(iso2.lhs)}\right)^2 = \left({sp.latex(iso2.rhs)}\right)^2"),
+                      sub("There are no square roots left, so this is an ordinary equation.", fmt_latex(sq2)),
+                      sub("Warning: squaring (twice!) can create fake solutions, so we MUST check every answer in the ORIGINAL equation.")]))
+    roots, subs = _inner(sq2, x)
+    sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", sq2,
+                               "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
+                               V.roots_are(sq2, roots, x), substeps=subs))
+    good = [r for r in roots if sp.simplify(eq.lhs.subs(x, r) - eq.rhs.subs(x, r)) == 0]
+    _check_step(sol, eq, x, roots)
+    if len(good) != len(roots):
+        sol.steps[-1].explain = "Check each answer in the original equation — some may be extraneous."
+    return _finish(sol, eq, x, good)
+
+
 def solve_radical(eq, x, problem):
     """Equation with one square root: isolate it, square, solve, reject extraneous roots."""
     sol = Solution(problem=problem, type="radical_equation")
     f = eq.lhs - eq.rhs
     rads = [p for p in f.atoms(sp.Pow) if p.exp == sp.Rational(1, 2) and p.base.has(x)]
+    if len(rads) == 2:
+        return _solve_two_radicals(eq, x, problem, rads)
     if len(rads) != 1:
         return None
     rad = rads[0]

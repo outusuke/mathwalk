@@ -230,22 +230,28 @@ def solve_radical(eq, x, problem):
     return _finish(sol, eq, x, good)
 
 
+def _ptxt(b, x):
+    return f"e^{x}" if b == sp.E else fmt(b ** x)
+
+
 def _exponential_in_u(eq, x, problem, pw):
     """a^(2x) + c*a^x + d = 0 style: substitute u = a^x (u > 0), solve the polynomial, keep u > 0."""
-    if not all(isinstance(p, sp.Pow) and p.base.is_number and p.base.is_positive and p.base != 1 for p in pw):
+    parts = {p: ((sp.E, p.args[0]) if isinstance(p, sp.exp) else (p.base, p.exp)) for p in pw}
+    if not all(bs.is_number and bs.is_positive and bs != 1 for bs, _ in parts.values()):
         return None
-    b = min((p.base for p in pw), key=lambda v: float(sp.N(v)))   # 4^x and 2^x both become powers of 2
+    b = min((bs for bs, _ in parts.values()), key=lambda v: float(sp.N(v)))   # 4^x and 2^x both become powers of 2
     if b == 1:
         return None
     u = sp.Symbol("u")
     f = eq.lhs - eq.rhs
     mapping = {}
     for p in pw:
-        ratio = sp.nsimplify(sp.simplify(sp.log(p.base) / sp.log(b)))
+        bs, ex = parts[p]
+        ratio = sp.nsimplify(sp.simplify(sp.log(bs) / sp.log(b)))
         if not ratio.is_Integer:
             return None
         try:
-            m, n = sp.Poly(p.exp, x).all_coeffs() if sp.Poly(p.exp, x).degree() == 1 else (None, None)
+            m, n = sp.Poly(ex, x).all_coeffs() if sp.Poly(ex, x).degree() == 1 else (None, None)
         except sp.PolynomialError:
             return None
         if m is None or not (m * ratio).is_Integer or m == 0 or x in n.free_symbols:
@@ -260,7 +266,7 @@ def _exponential_in_u(eq, x, problem, pw):
         return None
     sol = Solution(problem=problem, type="exponential_equation")
     sol.steps.append(make_step(
-        "substitute_power", f"Every power is a power of {fmt(b ** x)}, so let u = {fmt(b ** x)}. Since a power of a positive number is positive, u > 0.",
+        "substitute_power", f"Every power is a power of {_ptxt(b, x)}, so let u = {_ptxt(b, x)}. Since a power of a positive number is positive, u > 0.",
         eq, _eq(g, 0), sp.simplify(sp.powsimp(sp.expand_power_exp(f - g.subs(u, b ** x)))) == 0,
         substeps=[sub(f"{fmt(p)} = {fmt(mapping[p])}") for p in pw]))
     cur = _eq(g, 0)
@@ -273,18 +279,18 @@ def _exponential_in_u(eq, x, problem, pw):
                                V.roots_are(cur, roots_u, u), substeps=subs))
     pos = [r for r in roots_u if r.is_real and r.is_positive]
     if len(pos) != len(roots_u):
-        sol.steps.append(make_step("keep_positive", "u = " + fmt(b ** x) + " must be positive, so drop any other value.",
+        sol.steps.append(make_step("keep_positive", "u = " + _ptxt(b, x) + " must be positive, so drop any other value.",
                                    "   or   ".join(f"u = {fmt(r)}" for r in roots_u),
                                    "   or   ".join(f"u = {fmt(r)}" for r in pos) or "no positive u",
                                    all(not (r.is_real and r.is_positive) for r in roots_u if r not in pos)))
     roots = sorted({sp.simplify(sp.log(r) / sp.log(b)) for r in pos}, key=lambda r: float(sp.N(r)))
     if pos:
-        sol.steps.append(make_step("back_substitute", f"Replace u by {fmt(b ** x)} and solve each equation for x.",
+        sol.steps.append(make_step("back_substitute", f"Replace u by {_ptxt(b, x)} and solve each equation for x.",
                                    "   or   ".join(f"u = {fmt(r)}" for r in pos),
                                    "   or   ".join(f"x = {fmt(r)}" for r in roots),
                                    all(sp.simplify(sp.expand_log(b ** r - q, force=True)) == 0 or abs(complex(sp.N(b ** r - q))) < 1e-9
                                        for r, q in zip(sorted(roots, key=lambda r: float(sp.N(r))), sorted(pos, key=lambda q: float(sp.N(q))))),
-                                   substeps=[sub(f"u was only a stand-in for {fmt(b ** x)}, so for each value of u we now solve {fmt(b ** x)} = u.")]
+                                   substeps=[sub(f"u was only a stand-in for {_ptxt(b, x)}, so for each value of u we now solve {_ptxt(b, x)} = u.")]
                                    + [t for q in sorted(pos, key=lambda q: float(sp.N(q)))
                                       for t in [sub(f"For u = {fmt(q)}:")] + (exp_same_base_subs(q, b, sp.log(q, b), x, x)
                                                                              if sp.simplify(sp.log(q, b)).is_Rational else exp_take_log_subs(q, b, x, x))]))

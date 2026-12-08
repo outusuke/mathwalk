@@ -347,6 +347,11 @@ def exp_same_base_subs(rhs, b, n, pexp, x) -> list:
 
 def exp_take_log_subs(rhs, b, pexp, x) -> list:
     try:
+        if b == sp.E:
+            return [sub(f"{fmt(rhs)} is not a neat power of e, so we use the natural logarithm ln, which undoes e: ln(e^A) = A.",
+                        rf"e^{{{sp.latex(pexp)}}} = {sp.latex(rhs)}"),
+                    sub("Take ln of both sides. The ln and the e cancel, leaving just the exponent.",
+                        rf"\ln\left(e^{{{sp.latex(pexp)}}}\right) = \ln {sp.latex(rhs)} \;\Rightarrow\; {sp.latex(pexp)} = \ln {sp.latex(rhs)}")]
         return [sub(f"{fmt(rhs)} is not a neat power of {fmt(b)}, so we use a logarithm: the logarithm asks 'which power?'.",
                     rf"{sp.latex(b)}^{{{sp.latex(pexp)}}} = {sp.latex(rhs)}"),
                 sub("Take log of both sides, then use the power rule log(aᵇ) = b·log(a) to bring the exponent down in front.",

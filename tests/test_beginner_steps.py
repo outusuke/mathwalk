@@ -200,3 +200,15 @@ def test_two_square_roots_reject_fake_answers():
 def test_two_square_roots_that_cancel_after_one_squaring():
     sol = solve("3sqrt(x)-sqrt(x+8)=0")
     assert sol.type == "radical_equation" and sol.answer == "x = 1" and len(sol.steps) == 4
+
+
+def test_base_e_quadratic_in_exponential_uses_u_substitution_and_ln():
+    sol = solve("e^(2x)-5e^x+6=0")
+    assert sol.type == "exponential_equation" and sol.verified and sol.answer == "x = log(2)   or   x = log(3)"
+    back = next(s for s in sol.steps if s.rule == "back_substitute")
+    assert "natural logarithm" in " ".join(t["text"] for t in back.substeps)
+
+
+def test_base_e_drops_the_negative_value_of_u():
+    sol = solve("e^(2x)+e^x-6=0")
+    assert sol.answer == "x = log(2)" and "keep_positive" in [s.rule for s in sol.steps]

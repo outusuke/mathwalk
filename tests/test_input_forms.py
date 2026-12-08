@@ -41,9 +41,31 @@ def test_false_complex_identity_is_reported_false():
     assert solve("e^(i*pi/3)=1/2").answer == "False"
 
 
-def test_euler_with_an_unknown_is_still_refused():
-    with pytest.raises(UnsupportedProblem, match="imaginary unit"):
-        solve("e^(i*pi)=x")
+@pytest.mark.parametrize("q, ans", [
+    ("e^(i*pi)=x", "x = -1"),
+    ("x=e^(i*pi/2)", "x = I"),
+    ("x+e^(i*pi/3)=1", "x = 1/2 - sqrt(3)*I/2"),
+    ("x^2=e^(i*pi/2)", "x = sqrt(2)*(-1 - I)/2   or   x = sqrt(2)*(1 + I)/2"),
+    ("e^(i*pi)<x", "x > -1"),
+])
+def test_i_is_the_imaginary_unit_in_an_euler_style_problem(q, ans):
+    s = solve(q)
+    assert s.answer == ans and s.verified
+
+
+def test_cubic_with_a_complex_constant_lists_all_three_roots():
+    s = solve("x^3=e^(i*pi/3)")
+    assert s.answer.count(" = ") == 3 and s.verified
+
+
+@pytest.mark.parametrize("q, msg", [
+    ("e^(i*pi*x)=1", "infinitely many"),
+    ("e^(i*pi/3)<1", "put in order"),
+    ("x+y=e^(i*pi/2), x-y=1", "Systems with non-real"),
+])
+def test_complex_problems_that_cannot_be_answered_completely_are_refused(q, msg):
+    with pytest.raises(UnsupportedProblem, match=msg):
+        solve(q)
 
 
 def test_i_is_still_an_ordinary_letter_elsewhere():

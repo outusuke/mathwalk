@@ -1,8 +1,10 @@
 """Turn user text (what OCR gives you) into SymPy objects."""
 from __future__ import annotations
 
+import contextvars
 import re
 import unicodedata
+from contextlib import contextmanager
 
 import sympy as sp
 from .models import _DEC
@@ -34,6 +36,42 @@ _REPLACE = {"−": "-", "–": "-", "×": "*", "·": "*", "÷": "/", "²": "^2",
 
 class ParseError(ValueError):
     pass
+
+
+_UNIT_I = contextvars.ContextVar("mathwalk_i_is_unit", default=False)
+
+
+@contextmanager
+def i_as_unit(on: bool = True):
+    """Inside the block the letter i parses as the imaginary unit."""
+    tok = _UNIT_I.set(on)
+    try:
+        yield
+    finally:
+        _UNIT_I.reset(tok)
+
+
+def imaginary_unit_active() -> bool:
+    return _UNIT_I.get()
+
+
+def reads_i_as_unit(text: str) -> bool:
+    """True for input like e^(i*pi) where i, pi and a power of e appear together."""
+    try:
+        s = normalize(text)
+    except ParseError:
+        return False
+    return bool(re.search(r"(?<![A-Za-z])i(?![A-Za-z])", s) and re.search(r"(?<![A-Za-z])pi(?![A-Za-z])", s)
+                and re.search(r"(?<![A-Za-z])(?:[eE]\s*\^|exp\s*\()", s))
+
+
+def _read_unit(out):
+    i = sp.Symbol("i")
+    if i not in out.free_symbols:
+        return out
+    out = out.subs(i, sp.I)
+    flat = {t: sp.expand_complex(t) for t in out.atoms(sp.exp) if t.has(sp.I) and not t.free_symbols}
+    return out.xreplace(flat) if flat else out
 
 
 def normalize(text: str) -> str:
@@ -88,6 +126,8 @@ def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
         raise ParseError(f"Could not parse {text!r}: {exc}") from exc
     if isinstance(out, (tuple, sp.Tuple)):
         raise ParseError(f"Could not parse {text!r}: write decimals with a point (2.5), not a comma")
+    if _UNIT_I.get():
+        out = _read_unit(out)
     odd = [s.name for s in out.free_symbols if not any(c.isalnum() for c in s.name)]
     if odd:
         raise ParseError(f"Could not parse {text!r}: unexpected {odd[0]!r}. Only equations and inequalities with "

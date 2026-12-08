@@ -7,9 +7,10 @@ from .errors import SOFT_ERRORS
 
 from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
+from .complex_equation import solve_complex_equation
 from .linear import solve_linear
 from .models import Solution, make_step, fmt, fmt_latex, decimal_mode
-from .parser import ParseError, has_decimals, normalize, parse, parse_equation
+from .parser import ParseError, has_decimals, i_as_unit, imaginary_unit_active, normalize, parse, parse_equation, reads_i_as_unit
 from .simplify import simpler_form, same_expr_real
 from .quadratic import solve_quadratic
 from . import advanced
@@ -67,9 +68,16 @@ def _pick_var(expr, var: str | None) -> sp.Symbol:
     raise UnsupportedProblem(f"This has several variables ({', '.join(names)}). Choose which one to solve for.", names)
 
 
+def _refuse_unknown_in_complex_exponent(*exprs):
+    """e^(i*pi*x) = 1 repeats every full turn, so a finite list of answers would be incomplete."""
+    if any(t.has(sp.I) and t.free_symbols for ex in exprs for t in ex.atoms(sp.exp)):
+        raise UnsupportedProblem("The unknown is inside an exponent with i, so there are infinitely many solutions "
+                                 "(they repeat every full turn). This solver can't list them yet.")
+
+
 def solve(problem: str, var: str | None = None) -> Solution:
     """Solve `problem` (plain text) and return a verified step-by-step Solution."""
-    with decimal_mode(has_decimals(problem)):
+    with decimal_mode(has_decimals(problem)), i_as_unit(reads_i_as_unit(problem)):
         sol = _solve(problem, var).finalize()
     if _reads_log_as_ln(problem):
         sol.alt_forms.append(LOG_NOTE)
@@ -132,6 +140,11 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     # ---- systems: "x+y=5, x-y=1" ------------------------------------------
     parts = split_system(text)
     if len(parts) >= 2 and all(p.count("=") == 1 for p in parts):
+        if imaginary_unit_active():
+            sides = [parse(side) for p in parts for side in p.split("=")]
+            _refuse_unknown_in_complex_exponent(*sides)
+            if any(s.has(sp.I) for s in sides):
+                raise UnsupportedProblem("Systems with non-real numbers in them aren't supported yet.")
         try:
             return solve_system(parts, problem)
         except (NotImplementedError, sp.PolynomialError) as exc:
@@ -140,6 +153,8 @@ def _solve(problem: str, var: str | None = None) -> Solution:
     # ---- inequalities: x^2-5x+6>0, 2x+3<=11 ---------------------------------
     if REL_RE.search(text) and "->" not in text and "=" not in text.replace("<=", "").replace(">=", "").replace("≤", "").replace("≥", ""):
         l, op, r = parse_inequality(text)
+        if (l - r).has(sp.I):
+            raise UnsupportedProblem("Complex numbers can't be put in order, so this inequality has no meaning.")
         if not (l.free_symbols | r.free_symbols) and var is None:
             return _constant_relation(text, l, op, r, problem)
         x = _pick_var(l + r, var)
@@ -168,16 +183,17 @@ def _solve(problem: str, var: str | None = None) -> Solution:
 
 def _solve_equation(text, var, problem):
     eq = parse_equation(text)
-    if sp.Symbol("i") in eq.free_symbols and eq.has(sp.exp) and eq.has(sp.pi):
-        as_unit = sp.Eq(eq.lhs.subs(sp.Symbol("i"), sp.I), eq.rhs.subs(sp.Symbol("i"), sp.I), evaluate=False)
-        if as_unit.free_symbols:
-            raise UnsupportedProblem("Here i looks like the imaginary unit. This solver works with real numbers only.")
-        return _constant_equation(eq, text, problem, as_unit)
+    _refuse_unknown_in_complex_exponent(eq.lhs, eq.rhs)
     if not (eq.lhs.free_symbols | eq.rhs.free_symbols) and var is None:
         return _constant_equation(eq, text, problem)
     x = _pick_var(eq.lhs + eq.rhs, var)
     if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
         return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)
+    if (eq.lhs - eq.rhs).has(sp.I):
+        sol = solve_complex_equation(eq, x, problem)
+        if sol is None:
+            raise UnsupportedProblem("This equation has non-real numbers in it, and no complete list of answers could be found.")
+        return sol
     try:
         deg = sp.Poly(sp.expand(eq.lhs - eq.rhs), x).degree()
     except sp.PolynomialError:

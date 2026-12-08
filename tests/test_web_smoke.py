@@ -492,3 +492,13 @@ def test_polynomial_method_picker_switches_steps(page):
     page.click(".alt2")
     assert "quadratic equation in u" in page.inner_text("#out")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_derivative_method_picker_switches_steps(page):
+    solve(page, "d/dx (x+1)(x+2)")
+    assert page.locator(".meth").all_inner_texts() == ["Using the product rule", "By expanding first"]
+    page.click(".meth:has-text('expanding')")
+    page.wait_for_selector(".meth.on:has-text('expanding')")
+    page.click(".alt2")
+    assert "Multiply out the brackets first" in page.inner_text("#out")
+    assert not page.errors and no_sideways_scroll(page)

@@ -44,7 +44,7 @@ _FUNC_WHY = {
 }
 
 
-def _rewrite(expr, x):
+def _rewrite(expr, x, product_for_quotient=False):
     """Apply ONE rule to d/dx[expr] -> (rule, explanation, new_expr, substeps)."""
     D = lambda e: sp.Derivative(e, x)
     d = lambda e: fmt(D(e))                 # plain text  d/dx[e]
@@ -76,6 +76,14 @@ def _rewrite(expr, x):
                      sub(f"Here c = {fmt(coeff)} and f = {fmt(rest)}.",
                          f"c = {L(coeff)},\\quad f = {L(rest)}")])
         n, dd = sp.fraction(expr)
+        if dd != 1 and dd.has(x) and product_for_quotient and n != 1:
+            inv = dd ** -1
+            return ("product_rule", "Product rule: write the fraction as f · g⁻¹, then (fg)' = f'g + fg'.",
+                    D(n) * inv + n * D(inv),
+                    [sub("A fraction f/g is the product f · g⁻¹, so the product rule works: (fg)' = f'g + fg'."),
+                     sub(f"Here f = {fmt(n)} and g⁻¹ = {fmt(inv)}.", f"f = {L(n)},\\quad g^{{-1}} = {L(inv)}"),
+                     sub("Result: (derivative of f)·g⁻¹ + f·(derivative of g⁻¹).",
+                         f"{dl(n)}\\cdot {L(inv)} + {L(n)}\\cdot {dl(inv)}")])
         if dd != 1 and dd.has(x):
             return ("quotient_rule", "Quotient rule: (f/g)' = (f'g − fg') / g².",
                     (D(n) * dd - n * D(dd)) / dd**2,
@@ -143,6 +151,8 @@ _ORDINAL = {1: "First", 2: "Second", 3: "Third", 4: "Fourth", 5: "Fifth"}
 
 def solve_derivative(expr, x: sp.Symbol, problem: str, order: int = 1) -> Solution:
     sol, cur = _derivative_once(expr, x, problem)
+    if order == 1:
+        _add_methods(sol, expr, x, problem)
     for k in range(2, order + 1):
         nxt, cur = _derivative_once(cur, x, problem)
         if k == 2:
@@ -160,18 +170,46 @@ def _no_delta(e):
     return e.replace(sp.DiracDelta, lambda *a: sp.S.Zero)
 
 
-def _derivative_once(expr, x: sp.Symbol, problem: str):
+def _add_methods(sol, expr, x, problem):
+    rules = [st.rule for st in sol.steps]
+    if "quotient_rule" in rules:
+        first, alt = ("quotient", "Using the quotient rule"), ("product", "Using the product rule")
+        other = _derivative_once(expr, x, problem, product_for_quotient=True)[0]
+        ok = "product_rule" in [st.rule for st in other.steps]
+    elif expr.is_polynomial(x) and not expr.is_Add and sp.expand(expr) != expr and \
+            {"product_rule", "power_chain_rule"} & set(rules):
+        chain = "power_chain_rule" in rules and "product_rule" not in rules
+        first, alt = (("chain", "Using the chain rule") if chain else ("product", "Using the product rule")), ("expand", "By expanding first")
+        other = _derivative_once(expr, x, problem, expand_first=True)[0]
+        ok = True
+    else:
+        return
+    if not (ok and other.verified):
+        return
+    for (key, title), done in ((first, sol), (alt, other)):
+        done.finalize()
+        sol.methods.append({"key": key, "title": title, "default": done is sol, "steps": done.steps,
+                            "answer": done.answer, "answer_latex": done.answer_latex, "check": done.check})
+
+
+def _derivative_once(expr, x: sp.Symbol, problem: str, product_for_quotient=False, expand_first=False):
     """-> (Solution, the simplified derivative as an expression)"""
     xr = sp.Dummy("x", real=True)     # a plain symbol would make SymPy differentiate Abs through re() and im()
     truth = _no_delta(sp.diff(expr.subs(x, xr), xr))   # corners only matter at a single point
     sol = Solution(problem=problem, type="derivative")
     cur = sp.Derivative(expr, x)
+    if expand_first:
+        nxt = sp.Derivative(sp.expand(expr), x)
+        sol.steps.append(make_step("expand", "Multiply out the brackets first, then differentiate term by term.", cur, nxt,
+                                   same_expr(_no_delta(nxt.xreplace({x: xr}).doit()), truth),
+                                   substeps=[sub("A product of brackets is a sum of powers of x once it is expanded, and sums are easy to differentiate.")]))
+        cur = nxt
     for _ in range(100):
         nodes = sorted(cur.atoms(sp.Derivative), key=sp.default_sort_key)
         if not nodes:
             break
         node = nodes[0]
-        rule, why, new, how = _rewrite(node.expr, x)
+        rule, why, new, how = _rewrite(node.expr, x, product_for_quotient)
         nxt = cur.xreplace({node: new})
         sol.steps.append(make_step(rule, why, cur, nxt, same_expr(_no_delta(nxt.xreplace({x: xr}).doit()), truth), substeps=how))
         cur = nxt

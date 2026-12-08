@@ -137,3 +137,20 @@ def test_factor_with_impossible_branch_keeps_the_valid_one():
 def test_unexplained_periodic_answers_are_readable():
     sol = solve("tan(2x)=tan(x)")
     assert "ImageSet" not in sol.answer and sol.answer.startswith("x = ")
+
+
+def test_equal_sine_and_cosine_use_the_cofunction_identity():
+    sol = solve("sin(3x)=cos(x)")
+    assert [st.rule for st in sol.steps][:3] == ["cofunction", "equal_angles", "solve_linear"]
+    assert sol.answer == "x = pi*n/2 + pi/8   or   x = pi*n + pi/4   (n = any integer)"
+    assert all(st.verified for st in sol.steps)
+
+
+def test_equal_tangents_drop_angles_where_tan_is_undefined():
+    sol = solve("tan(3x)=tan(x)")
+    assert "exclude_undefined" in [st.rule for st in sol.steps]
+    assert sol.answer == "x = pi*n   (n = any integer)"
+
+
+def test_equal_functions_never_claim_an_exact_proof():
+    assert solve("cos(3x)=cos(x)").check == "sampled"

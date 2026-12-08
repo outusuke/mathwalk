@@ -53,7 +53,8 @@ def solve_trig(eq, x, problem):
     parts = _split_trig(eq, x)
     if parts is None:
         from .trig_identity import solve_trig_identity
-        return _solve_trig_poly(eq, x, problem) or _solve_sin_cos(eq, x, problem) or solve_trig_identity(eq, x, problem)
+        from .trig_equal import solve_trig_equal
+        return _solve_trig_poly(eq, x, problem) or _solve_sin_cos(eq, x, problem) or solve_trig_identity(eq, x, problem) or solve_trig_equal(eq, x, problem)
     coef, fn, arg, c, a, b = parts
     name = fn.__name__
     sol = Solution(problem=problem, type="trig_equation")

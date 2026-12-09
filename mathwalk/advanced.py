@@ -329,6 +329,7 @@ def solve_exponential(eq, x, problem):
         sol.answer = sol.answer_latex = "No solution"
         return sol
     n = sp.log(rhs, b)
+    prefix = list(sol.steps)
     if n.is_Rational:
         new = _eq(pexp, n)
         sol.steps.append(make_step("same_base", f"Write {fmt(rhs)} as a power of {fmt(b)}, then set the exponents equal.",
@@ -344,7 +345,10 @@ def solve_exponential(eq, x, problem):
                                     fmt_latex(new))]))
     _check_step(sol, eq, x, roots)
     sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
-    return _finish(sol, eq, x, roots)
+    sol = _finish(sol, eq, x, roots)
+    from .exp_methods import add_exp_methods
+    add_exp_methods(sol, eq, x, problem, prefix, cur, pexp, rhs, b, n.is_Rational)
+    return sol
 
 
 def _abs_side(e):

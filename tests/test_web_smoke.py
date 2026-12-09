@@ -639,3 +639,13 @@ def test_the_i_is_a_variable_box_changes_the_answer_and_is_kept_in_the_address(p
     assert page.is_checked("#ivar")
     page.click(".alt2")
     assert "i=4" in page.inner_text(".answer")
+
+
+def test_exponential_method_picker_switches_steps(page):
+    solve(page, "4^x=8")
+    assert page.locator(".meth").all_inner_texts() == ["By taking logarithms", "By a common base"]
+    page.click(".meth:has-text('common base')")
+    page.wait_for_selector(".meth.on:has-text('common base')")
+    page.click(".alt2")
+    assert "Write both sides as powers of 2" in page.inner_text("#out")
+    assert not page.errors and no_sideways_scroll(page)

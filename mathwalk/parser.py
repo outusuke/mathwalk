@@ -56,7 +56,7 @@ def imaginary_unit_active() -> bool:
 
 
 def reads_i_as_unit(text: str) -> bool:
-    """True for e^(i*pi)-style input, and for expressions where i is the only letter, like (4+3i)(2-i)."""
+    """True for e^(i*pi)-style input, and when i is the only letter besides e, pi and sqrt, like (4+3i)(2-i) or e^(i*2)."""
     try:
         s = normalize(text)
     except ParseError:
@@ -65,7 +65,7 @@ def reads_i_as_unit(text: str) -> bool:
             and re.search(r"(?<![A-Za-z])(?:[eE]\s*\^|exp\s*\()", s):
         return True
     words = set(re.findall(r"[A-Za-z]+", s))
-    return "i" in words and words <= {"i", "pi", "sqrt"}
+    return "i" in words and words <= {"i", "e", "E", "exp", "pi", "sqrt"}
 
 
 def _read_unit(out):

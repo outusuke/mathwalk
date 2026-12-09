@@ -5,7 +5,7 @@ import pytest
 
 from mathwalk import solve
 from mathwalk.engine import UnsupportedProblem
-from mathwalk.parser import ParseError, normalize
+from mathwalk.parser import ParseError, normalize, reads_i_as_unit
 
 warnings.filterwarnings("ignore")
 
@@ -35,6 +35,30 @@ def test_plus_minus_is_refused_not_misread():
 def test_euler_identities_are_checked_as_complex_numbers(q):
     s = solve(q)
     assert s.answer == "True" and s.verified
+
+
+@pytest.mark.parametrize("q, answer", [
+    ("e^(i*2)=e^(i*2)", "True"),
+    ("e^(2*i)+1=0", "False"),
+    ("e^(i*2)=1", "False"),
+    ("e^(-i*2)*e^(i*2)=1", "True"),
+    ("exp(i*2)=exp(i*2)", "True"),
+])
+def test_i_is_the_imaginary_unit_in_a_power_of_e_without_pi(q, answer):
+    s = solve(q)
+    assert s.answer == answer and s.verified and not s.alt_forms
+
+
+def test_a_power_of_e_without_pi_is_not_left_as_a_letter():
+    assert solve("e^(i*2)").answer == "cos(2) + I*sin(2)"
+
+
+@pytest.mark.parametrize("q, unit", [
+    ("e^(i*2)=e^(i*2)", True), ("sqrt(2)*i", True), ("e^(i*pi)+1=0", True),
+    ("i*x=6", False), ("e^(i*t)=1", False), ("x+i=3", False), ("e^2=e^2", False),
+])
+def test_i_is_the_unit_only_when_no_other_letter_is_there(q, unit):
+    assert reads_i_as_unit(q) is unit
 
 
 def test_euler_identity_shows_the_power_of_e_before_comparing():

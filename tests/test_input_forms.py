@@ -69,7 +69,7 @@ def test_euler_identity_shows_the_power_of_e_before_comparing():
 
 def test_euler_step_works_out_cosine_and_sine():
     lines = [x["latex"] for x in solve("e^(i*pi)+1=0").steps[0].substeps]
-    assert lines[:3] == [r"e^{i \pi} = \cos \pi + i\sin \pi", r"= -1 + i\cdot 0", "= -1"]
+    assert lines[:3] == [r"e^{\pi i} = \cos \pi + i\sin \pi", r"= -1 + i\cdot 0", "= -1"]
     assert r"\frac{\sqrt{3} i}{2}" in solve("e^(i*pi/3)=1/2").steps[0].substeps[-2]["latex"]
 
 

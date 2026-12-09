@@ -306,10 +306,10 @@ def _constant_relation(text, l, op, r, problem):
     return _with_domain(sol, text)
 
 
-def _euler_working(t):
+def _euler_working(t, power):
     c, s_ = sp.cos(t), sp.sin(t)
     tl, cl, sl = sp.latex(t), sp.latex(c), sp.latex(s_)
-    el = sp.latex(sp.I * t)
+    el = sp.latex(power)
     tl = rf"\left({tl}\right)" if t.could_extract_minus_sign() else tl
     sl = rf"\left({sl}\right)" if s_.could_extract_minus_sign() else sl
     value = sp.expand_complex(sp.exp(sp.I * t))
@@ -355,7 +355,7 @@ def _euler_step(text, eq):
     if not powers:
         return None
     angles = {p: sp.simplify(p.exp / i) for p in powers}
-    working = [line for p in powers for line in _euler_working(angles[p])]
+    working = [line for p in powers for line in _euler_working(angles[p], p.exp)]
     shown = _ValuesTex({p: rf"\left({sp.latex(sp.expand_complex(sp.exp(sp.I * angles[p])))}\right)" for p in powers})
     working.append(sub("Put the value back into the problem." if len(powers) == 1 else "Put the values back into the problem.",
                        f"{shown.doprint(typed.lhs)} = {shown.doprint(typed.rhs)}"))

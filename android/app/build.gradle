@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.mathsteps'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.mathsteps"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version "3.12"
+        pip {
+            install "sympy>=1.12,<2"
+        }
+        extractPackages "mathwalk"
+    }
+    sourceSets {
+        main {
+            srcDir layout.buildDirectory.dir("mathwalk-python")
+        }
+    }
+}
+
+tasks.register("copyMathwalk", Copy) {
+    from("../../mathwalk") {
+        exclude "**/__pycache__"
+        into "mathwalk"
+    }
+    into layout.buildDirectory.dir("mathwalk-python")
+}
+
+tasks.named("preBuild") {
+    dependsOn "copyMathwalk"
+}

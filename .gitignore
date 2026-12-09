@@ -2,3 +2,6 @@ __pycache__/
 .pytest_cache/
 *.pyc
 packaging/appimage/*.AppImage
+android/.gradle/
+android/**/build/
+android/local.properties

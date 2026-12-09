@@ -7,7 +7,9 @@ import argparse
 import collections
 import json
 import math
+import ctypes
 import multiprocessing as mp
+import os
 import re
 import threading
 import time
@@ -76,23 +78,40 @@ class ClientLimits:
                 self._busy[who] -= 1
 
 
+def _answer(q, var, i_is_var):
+    try:
+        return 200, solve(q, var=var, i_is_var=i_is_var).to_dict()
+    except (UnsupportedProblem, ParseError) as exc:
+        body = {"error": str(exc)}
+        if getattr(exc, "variables", None):
+            body["variables"] = exc.variables
+        return 400, body
+    except MemoryError:
+        return 500, {"error": "That problem is too large to solve."}
+    except Exception as exc:
+        return 500, {"error": f"Could not solve this: {exc}"}
+
+
 def _worker(conn, q, var, i_is_var):
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (MEM_LIMIT, MEM_LIMIT))
     except Exception:
         pass
-    try:
-        conn.send((200, solve(q, var=var, i_is_var=i_is_var).to_dict()))
-    except (UnsupportedProblem, ParseError) as exc:
-        body = {"error": str(exc)}
-        if getattr(exc, "variables", None):
-            body["variables"] = exc.variables
-        conn.send((400, body))
-    except MemoryError:
-        conn.send((500, {"error": "That problem is too large to solve."}))
-    except Exception as exc:
-        conn.send((500, {"error": f"Could not solve this: {exc}"}))
+    conn.send(_answer(q, var, i_is_var))
+
+
+def _solve_in_thread(q, var, i_is_var):
+    """For platforms without usable child processes (Android): solve in a thread and interrupt it on timeout."""
+    box = []
+    worker = threading.Thread(target=lambda: box.append(_answer(q, var, i_is_var)), daemon=True)
+    worker.start()
+    worker.join(TIMEOUT)
+    if worker.is_alive():
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(worker.ident), ctypes.py_object(TimeoutError))
+        worker.join(1)
+        return 500, {"error": f"This took longer than {TIMEOUT}s, so it was stopped. Try a simpler problem."}
+    return box[0]
 
 
 def solve_isolated(q, var, i_is_var=False):
@@ -102,6 +121,8 @@ def solve_isolated(q, var, i_is_var=False):
     if not _slots.acquire(blocking=False):
         return 503, {"error": "The server is busy. Try again in a moment."}
     try:
+        if os.environ.get("MATHWALK_IN_PROCESS"):
+            return _solve_in_thread(q, var, i_is_var)
         parent, child = _CTX.Pipe(False)
         proc = _CTX.Process(target=_worker, args=(child, q, var, i_is_var), daemon=True)
         proc.start()

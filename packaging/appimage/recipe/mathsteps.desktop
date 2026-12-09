@@ -5,4 +5,4 @@ Comment=Step-by-step math solver
 Exec=mathsteps
 Icon=mathsteps
 Categories=Education;Science;Math;
-Terminal=true
+Terminal=false

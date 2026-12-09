@@ -23,7 +23,7 @@ mathwalk = ["web/*", "web/vendor/katex/*", "web/vendor/katex/fonts/*"]
 TOML
 
 cp -r "$here/recipe" "$work/recipe"
-echo "$work/src" > "$work/recipe/requirements.txt"
+printf '%s\nPySide6-Essentials\nPySide6-Addons\n' "$work/src" > "$work/recipe/requirements.txt"
 
 python3 -m venv "$work/venv"
 "$work/venv/bin/pip" install -q python-appimage

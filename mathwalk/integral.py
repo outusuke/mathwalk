@@ -144,8 +144,8 @@ class _Walker:
             du = sp.diff(u, v)
             vv = sp.integrate(dv, v)
             nxt = r.second_step.integrand
-            after = f"{fmt(_disp(u * vv))} + {_I(nxt, v)}"
-            afterl = rf"{sp.latex(_disp(u * vv))} + {_IL(nxt, v)}"
+            after = f"{fmt(_disp(u * vv))} − {_I(nxt, v)}"
+            afterl = rf"{sp.latex(_disp(u * vv))} - {_IL(nxt, v)}"
             self.add("integration_by_parts",
                      "Integration by parts: ∫ u dv = u·v − ∫ v du.",
                      b, after, bl, afterl,
@@ -153,7 +153,7 @@ class _Walker:
                      substeps=[sub(f"Choose u = {fmt(u)} and dv = {fmt(dv)} dx."),
                                sub(f"Differentiate u: du = {fmt(du)} dx."),
                                sub(f"Integrate dv: v = {fmt(vv)}."),
-                               sub("Plug into u·v − ∫ v du (the minus sign is already inside the new integral).")],
+                               sub("Plug into u·v − ∫ v du.")],
                      walk=parts_walk(_disp(u), _disp(dv), _disp(du), _disp(vv), v, "Integration by parts: split the integrand into u and dv.", bl, afterl, None))
             self.emit(r.second_step)
         elif n == "URule":

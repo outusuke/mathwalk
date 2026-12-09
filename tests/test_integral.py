@@ -25,3 +25,12 @@ def test_by_parts_and_substitution_are_named():
 def test_no_elementary_form_falls_back_safely():
     s = solve("integrate sin(x)/x")
     assert s.answer and (not s.detailed or s.verified)
+
+
+def test_by_parts_shows_the_minus_before_the_new_integral():
+    def parts(q):
+        return [s.after for s in solve(q).steps if s.rule == "integration_by_parts"]
+    assert parts("integrate x*exp(x)") == ["x*exp(x) − ∫ exp(x) dx"]
+    assert parts("integrate ln(x)") == ["x*log(x) − ∫ 1 dx"]
+    assert parts("integrate x^2*sin(x)") == ["-x^2*cos(x) − ∫ -2*x*cos(x) dx",
+                                             "-2*x*sin(x) − ∫ -2*sin(x) dx"]

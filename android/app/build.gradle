@@ -34,7 +34,7 @@ chaquopy {
     }
     sourceSets {
         main {
-            srcDir layout.buildDirectory.dir("mathwalk-python")
+            srcDir layout.buildDirectory.dir("mathwalk-python").get().asFile
         }
     }
 }

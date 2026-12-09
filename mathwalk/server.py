@@ -76,14 +76,14 @@ class ClientLimits:
                 self._busy[who] -= 1
 
 
-def _worker(conn, q, var):
+def _worker(conn, q, var, i_is_var):
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (MEM_LIMIT, MEM_LIMIT))
     except Exception:
         pass
     try:
-        conn.send((200, solve(q, var=var).to_dict()))
+        conn.send((200, solve(q, var=var, i_is_var=i_is_var).to_dict()))
     except (UnsupportedProblem, ParseError) as exc:
         body = {"error": str(exc)}
         if getattr(exc, "variables", None):
@@ -95,7 +95,7 @@ def _worker(conn, q, var):
         conn.send((500, {"error": f"Could not solve this: {exc}"}))
 
 
-def solve_isolated(q, var):
+def solve_isolated(q, var, i_is_var=False):
     """Run in a child process so a hang/crash/memory blow-up can never take the server down."""
     if len(q) > MAX_LEN:
         return 400, {"error": f"Problem too long (max {MAX_LEN} characters)."}
@@ -103,7 +103,7 @@ def solve_isolated(q, var):
         return 503, {"error": "The server is busy. Try again in a moment."}
     try:
         parent, child = _CTX.Pipe(False)
-        proc = _CTX.Process(target=_worker, args=(child, q, var), daemon=True)
+        proc = _CTX.Process(target=_worker, args=(child, q, var, i_is_var), daemon=True)
         proc.start()
         child.close()
         try:
@@ -157,6 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/solve":
             q = parse_qs(url.query).get("q", [""])[0]
             var = parse_qs(url.query).get("var", [None])[0] or None
+            i_is_var = parse_qs(url.query).get("ivar", [""])[0] == "1"
             if var is not None and not _VAR_NAME.fullmatch(var):
                 return self._send(400, json.dumps({"error": "That is not a valid variable name."}).encode(), "application/json")
             who = self.client_address[0]
@@ -165,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(429, json.dumps({"error": f"Too many requests. Try again in {wait} s."}).encode(),
                                   "application/json", {"Retry-After": str(wait)})
             try:
-                code, data = solve_isolated(q, var)
+                code, data = solve_isolated(q, var, i_is_var)
             finally:
                 if self.limits:
                     self.limits.leave(who)

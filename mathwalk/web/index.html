@@ -132,6 +132,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
   <div class="ex recent" id="recent" hidden></div>
   <div class="ex" id="ex"></div>
   <label class="opt"><input type="checkbox" id="editor" style="flex:none;padding:0"> Math editor: build fractions, roots and powers with templates</label>
+  <label class="opt"><input type="checkbox" id="ivar" style="flex:none;padding:0"> i is a variable, not the imaginary unit</label>
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
   <div id="out" aria-live="polite"></div>
 </main>
@@ -435,12 +436,13 @@ const LEVELS = {
 
 // the address keeps the problem, so a solution can be shared, bookmarked and reached with the back button
 function setHash(q, varName){
-  const h = "#q=" + encodeURIComponent(q) + (varName ? "&var=" + encodeURIComponent(varName) : "");
+  const h = "#q=" + encodeURIComponent(q) + (varName ? "&var=" + encodeURIComponent(varName) : "") + ($("ivar").checked ? "&ivar=1" : "");
   if(location.hash !== h) history.pushState(null, "", h);
 }
 function fromHash(){
-  const m = /^#q=([^&]*)(?:&var=(.*))?$/.exec(location.hash);
+  const m = /^#q=([^&]*)(?:&var=([^&]*))?(&ivar=1)?$/.exec(location.hash);
   if(!m) return false;
+  $("ivar").checked = !!m[3];
   try{ $("q").value = decodeURIComponent(m[1]); solve(m[2] ? decodeURIComponent(m[2]) : undefined); return true; }catch(_){ return false; }
 }
 window.addEventListener("popstate", () => { if(!fromHash()){ $("q").value = ""; $("out").textContent = ""; } });
@@ -454,7 +456,7 @@ async function solve(varName){
   if(inflight) inflight.abort();
   const ctl = inflight = new AbortController();
   try{
-    const r = await fetch("/api/solve?q=" + encodeURIComponent(q) + (varName ? "&var=" + encodeURIComponent(varName) : ""),
+    const r = await fetch("/api/solve?q=" + encodeURIComponent(q) + (varName ? "&var=" + encodeURIComponent(varName) : "") + ($("ivar").checked ? "&ivar=1" : ""),
                           {signal: ctl.signal});
     let d;
     try{ d = await r.json(); }catch(_){ out.textContent = "The server sent an unexpected response (" + r.status + "). Try again."; return; }
@@ -576,6 +578,7 @@ async function setEditor(on){
 }
 async function submit(){ if(!editorOn || await readEditor()) solve(); }
 $("editor").onchange = () => setEditor($("editor").checked);
+$("ivar").onchange = () => { if($("q").value.trim() && $("out").textContent) solve(); };
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
 fromHash(); drawLive();
 $("go").onclick = submit; $("q").addEventListener("keydown", e => e.key === "Enter" && solve());

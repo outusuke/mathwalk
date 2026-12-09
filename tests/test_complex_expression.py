@@ -99,3 +99,14 @@ def test_i_next_to_another_letter_still_solves_when_the_answer_holds_for_every_v
 
 def test_other_letters_in_a_coefficient_are_left_as_they_were():
     assert solve("y*x=6", var="x").type == "equation_generic"
+
+
+@pytest.mark.parametrize("q, unit_answer, letter_answer", [
+    ("i^2=4", "False", "i = -2   or   i = 2"),
+    ("2i+3=11", "False", "i = 4"),
+    ("i+1", "1 + I", "i + 1"),
+])
+def test_i_is_var_turns_the_imaginary_unit_off(q, unit_answer, letter_answer):
+    assert solve(q).answer == unit_answer
+    s = solve(q, i_is_var=True)
+    assert s.answer == letter_answer and s.verified

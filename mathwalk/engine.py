@@ -82,9 +82,9 @@ def _refuse_unknown_in_complex_exponent(*exprs):
                                  "(they repeat every full turn). This solver can't list them yet.")
 
 
-def solve(problem: str, var: str | None = None) -> Solution:
-    """Solve `problem` (plain text) and return a verified step-by-step Solution."""
-    with decimal_mode(has_decimals(problem)), i_as_unit(reads_i_as_unit(problem)):
+def solve(problem: str, var: str | None = None, i_is_var: bool = False) -> Solution:
+    """Solve `problem` (plain text) and return a verified step-by-step Solution. i_is_var keeps i an ordinary letter."""
+    with decimal_mode(has_decimals(problem)), i_as_unit(reads_i_as_unit(problem) and not i_is_var):
         sol = _solve(problem, var).finalize()
     if _reads_log_as_ln(problem):
         sol.alt_forms.append(LOG_NOTE)

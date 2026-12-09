@@ -133,3 +133,9 @@ def test_solving_does_not_fork_a_threaded_process():
         assert not [w for w in seen if "multi-threaded" in str(w.message)]
     finally:
         stop.set()
+
+
+def test_the_i_is_a_variable_option_reaches_the_solver():
+    code, data = server.solve_isolated("2i+3=11", None, True)
+    assert code == 200 and data["answer"] == "i = 4"
+    assert server.solve_isolated("2i+3=11", None)[1]["answer"] == "False"

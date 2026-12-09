@@ -624,3 +624,18 @@ def test_editor_has_no_menu_button_and_right_click_opens_nothing(page):
     page.locator("math-field").click(button="right")
     page.wait_for_timeout(300)
     assert page.locator("[role=menu]").count() == 0
+
+
+def test_the_i_is_a_variable_box_changes_the_answer_and_is_kept_in_the_address(page):
+    solve(page, "2i+3=11", show_all=True)
+    assert "False" in page.inner_text(".answer")
+    page.check("#ivar")
+    page.wait_for_selector(".alt2")                 # the old answer's buttons are gone, so this is the new render
+    page.click(".alt2")
+    assert "i=4" in page.inner_text(".answer")
+    assert page.evaluate("decodeURIComponent(location.hash)") == "#q=2i+3=11&ivar=1"
+    page.goto(page.base + "#q=2i%2B3%3D11&ivar=1")
+    page.wait_for_selector(".step")
+    assert page.is_checked("#ivar")
+    page.click(".alt2")
+    assert "i=4" in page.inner_text(".answer")

@@ -70,6 +70,17 @@ def test_equation_in_i_multiplies_out_both_sides_first():
     assert [st.rule for st in solve("(4+3i)(2-i)=11+2i").steps] == ["expand", "compare_sides"]
 
 
+@pytest.mark.parametrize("q", ["(4+3i)(2-i)=11+2i", "(4+3i)(2-i)=10", "(2-i)^3=(2-i)^3", "i^2=-1", "2i+3=11", "e^(i*pi)+1=0"])
+def test_the_compare_step_starts_from_where_the_step_before_ended(q):
+    s = solve(q)
+    assert all(a.after == b.before and a.after_latex == b.before_latex for a, b in zip(s.steps, s.steps[1:]))
+
+
+def test_the_compare_step_shows_both_sides_multiplied_out():
+    s = solve("(4+3i)(2-i)=11+2i")
+    assert s.steps[1].before_latex == "11 + 2 i = 11 + 2 i" and s.steps[1].after == "true"
+
+
 @pytest.mark.parametrize("q, answer", [("2i+3=11", "False"), ("i^2=4", "False"), ("i^2+1=0", "True"), ("i^2=-1", "True")])
 def test_i_alone_is_always_the_imaginary_unit(q, answer):
     assert solve(q).answer == answer

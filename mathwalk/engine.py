@@ -378,13 +378,18 @@ def _constant_equation(eq, text, problem, as_unit=None):
         raise UnsupportedProblem("Could not decide whether the two sides are equal.")
     after = "true" if equal else "false"
     sol = Solution(problem=problem, type="equation")
+    before = eq
     if imaginary_unit_active() and reads_i_as_unit(text):
-        first = _euler_step(text, eq) or reduce_sides_step(text, eq)
+        first = _euler_step(text, eq)
+        if first is None:
+            first = reduce_sides_step(text, eq)
+            if first is not None:
+                before = sp.Eq(sp.expand_complex(eq.lhs), sp.expand_complex(eq.rhs), evaluate=False)
         if first is not None:
             sol.steps.append(first)
     note = "i is the imaginary unit here, and no unknown is left, so compare the two sides as complex numbers."
     sol.steps.append(make_step("compare_sides", note if imaginary else "No unknown is left, so just compare the two sides.",
-                               eq, after, equal == numerically_equal))
+                               before, after, equal == numerically_equal))
     if typed_unknown and not imaginary:
         sol.answer = sol.answer_latex = "All real numbers" if equal else "No solution"
     else:

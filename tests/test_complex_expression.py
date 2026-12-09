@@ -48,6 +48,7 @@ def test_equation_in_i_multiplies_out_both_sides_first():
     assert [st.rule for st in solve("(4+3i)(2-i)=11+2i").steps] == ["expand", "compare_sides"]
 
 
-@pytest.mark.parametrize("q, answer", [("2i+3=11", "i = 4"), ("i^2=4", "i = -2   or   i = 2")])
-def test_i_stays_a_variable_when_it_has_real_solutions(q, answer):
+@pytest.mark.parametrize("q, answer", [("2i+3=11", "False"), ("i^2=4", "False"), ("i^2+1=0", "True"), ("i^2=-1", "True")])
+def test_i_alone_is_always_the_imaginary_unit(q, answer):
     assert solve(q).answer == answer
+

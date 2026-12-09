@@ -80,11 +80,6 @@ def test_complex_problems_that_cannot_be_answered_completely_are_refused(q, msg)
         solve(q)
 
 
-def test_i_is_still_an_ordinary_letter_elsewhere():
-    s = solve("2i+3=11")
-    assert s.answer == "i = 4" and s.verified
-
-
 def test_the_unknown_keeps_its_own_name_in_the_answer():
     s = solve("3^2+4^2=c^2")
     assert s.answer == "c = -5   or   c = 5" and s.verified

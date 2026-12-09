@@ -11,7 +11,7 @@ from .complex_equation import solve_complex_equation
 from .complex_expression import reduce_sides_step, solve_complex_expression
 from .linear import solve_linear
 from .models import Solution, make_step, sub, fmt, fmt_latex, decimal_mode
-from .parser import ParseError, has_decimals, i_as_unit, i_only_equation, imaginary_unit_active, normalize, parse, parse_equation, reads_i_as_unit
+from .parser import ParseError, has_decimals, i_as_unit, imaginary_unit_active, normalize, parse, parse_equation, reads_i_as_unit
 from .simplify import simpler_form, same_expr_real
 from .quadratic import solve_quadratic
 from . import advanced
@@ -80,13 +80,6 @@ def solve(problem: str, var: str | None = None) -> Solution:
     """Solve `problem` (plain text) and return a verified step-by-step Solution."""
     with decimal_mode(has_decimals(problem)), i_as_unit(reads_i_as_unit(problem)):
         sol = _solve(problem, var).finalize()
-    if var is None and i_only_equation(problem) and (sol.answer.startswith(("All real", "No solution")) or "I" in sol.answer):
-        # i as a variable gave an identity or only complex roots, so the imaginary unit was meant
-        with decimal_mode(has_decimals(problem)), i_as_unit(True):
-            try:
-                sol = _solve(problem, var).finalize()
-            except SOFT_ERRORS:
-                pass
     if _reads_log_as_ln(problem):
         sol.alt_forms.append(LOG_NOTE)
     return sol
@@ -347,7 +340,7 @@ def _constant_equation(eq, text, problem, as_unit=None):
         raise UnsupportedProblem("Could not decide whether the two sides are equal.")
     after = "true" if equal else "false"
     sol = Solution(problem=problem, type="equation")
-    if imaginary_unit_active() and (reads_i_as_unit(text) or i_only_equation(text)):
+    if imaginary_unit_active() and reads_i_as_unit(text):
         first = _euler_step(text, eq) or reduce_sides_step(text, eq)
         if first is not None:
             sol.steps.append(first)

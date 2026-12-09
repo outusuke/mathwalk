@@ -65,17 +65,7 @@ def reads_i_as_unit(text: str) -> bool:
             and re.search(r"(?<![A-Za-z])(?:[eE]\s*\^|exp\s*\()", s):
         return True
     words = set(re.findall(r"[A-Za-z]+", s))
-    return "i" in words and words <= {"i", "pi", "sqrt"} and not re.search(r"[=<>]|->", s)
-
-
-def i_only_equation(text: str) -> bool:
-    """An equation whose only letter is i: either a variable or the imaginary unit."""
-    try:
-        s = normalize(text)
-    except ParseError:
-        return False
-    words = set(re.findall(r"[A-Za-z]+", s))
-    return "i" in words and words <= {"i", "pi", "sqrt"} and s.count("=") == 1 and not re.search(r"[<>]|->", s)
+    return "i" in words and words <= {"i", "pi", "sqrt"}
 
 
 def _read_unit(out):

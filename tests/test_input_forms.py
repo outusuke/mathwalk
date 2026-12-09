@@ -82,6 +82,11 @@ def test_the_euler_step_shows_the_exponent_worked_out(q, shown):
     assert solve(q).steps[0].before_latex == shown
 
 
+def test_the_euler_step_shows_a_typed_fraction_without_a_stray_one():
+    before = solve("1/2+sqrt(3)*i/2=e^(i*pi/3)").steps[0].before_latex
+    assert before.startswith(r"\frac{\sqrt{3} i}{2} + \frac{1}{2} = ") and "cdot" not in before
+
+
 @pytest.mark.parametrize("q, back", [
     ("e^(i*pi)+1=0", r"\left(-1\right) + 1 = 0"),
     ("-1=e^(i*pi)", r"-1 = \left(-1\right)"),

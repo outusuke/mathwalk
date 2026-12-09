@@ -49,9 +49,9 @@ def _conjugate(e):
     return sp.re(value) - sp.im(value) * _I
 
 
-def _without_unit_factors(e):
+def without_unit_factors(e):
     """Typed 1/i is 1*(1/i), which prints as 1 followed by a fraction, like a mixed number."""
-    args = [_without_unit_factors(a) for a in e.args]
+    args = [without_unit_factors(a) for a in e.args]
     if e.is_Mul and sp.S.One in args and len(args) > 1:
         args = [a for a in args if a != 1]
         if len(args) == 1:
@@ -74,7 +74,7 @@ def solve_complex_expression(text, problem):
     if bottom.has(_I):
         shown = Ratio(top, bottom)
         if sp.fraction(typed)[1] == 1:
-            sol.steps.append(_step("one_fraction", "Write everything as one fraction.", _without_unit_factors(typed), shown,
+            sol.steps.append(_step("one_fraction", "Write everything as one fraction.", without_unit_factors(typed), shown,
                                    _same(typed, top / bottom)))
         if sp.simplify(sp.im(_value(bottom))) == 0:      # e.g. (1-i)(1+i): the bottom is already a real number
             n, d, before = sp.expand(top), sp.expand(bottom), shown

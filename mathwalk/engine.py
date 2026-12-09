@@ -9,7 +9,7 @@ from .errors import SOFT_ERRORS
 from .arithmetic import solve_arithmetic
 from .derivative import MAX_ORDER, solve_derivative
 from .complex_equation import solve_complex_equation
-from .complex_expression import reduce_sides_step, solve_complex_expression
+from .complex_expression import reduce_sides_step, solve_complex_expression, without_unit_factors
 from .linear import solve_linear
 from .models import Solution, make_step, sub, fmt, fmt_latex, decimal_mode
 from .parser import ParseError, has_decimals, i_as_unit, imaginary_unit_active, normalize, parse, parse_equation, reads_i_as_unit
@@ -348,7 +348,7 @@ def _evaluated_exponents(e):
 def _euler_step(text, eq):
     left, right = normalize(text).split("=", 1)
     with i_as_unit(False):   # keep i as a plain symbol so the step can show the problem as typed
-        typed = sp.Eq(_evaluated_exponents(parse(left, evaluate=False)), parse(right), evaluate=False)
+        typed = sp.Eq(_evaluated_exponents(without_unit_factors(parse(left, evaluate=False))), parse(right), evaluate=False)
     i = sp.Symbol("i")
     powers = sorted({p for side in (typed.lhs, typed.rhs) for p in (*side.atoms(sp.Pow), *side.atoms(sp.exp))
                      if p.base == sp.E and p.exp.has(i) and not (p.exp.free_symbols - {i})}, key=sp.default_sort_key)

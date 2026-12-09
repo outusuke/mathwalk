@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sympy as sp
 
-from .models import Solution, fmt, fmt_latex, make_step
+from .models import Ratio, Solution, Step, fmt, fmt_latex, make_step
 from .parser import i_as_unit, normalize, parse
 
 _I = sp.Symbol("i")
@@ -16,8 +16,47 @@ def _same(a, b):
     return abs(complex(sp.N(_value(a))) - complex(sp.N(_value(b)))) < 1e-9
 
 
-def _ratio(top, bottom):
-    return sp.Mul(top, sp.Pow(bottom, -1, evaluate=False), evaluate=False)
+def _shown(x):
+    return x if isinstance(x, tuple) else (fmt(x), fmt_latex(x))
+
+
+def _step(rule, explain, before, after, ok):
+    """A step whose before and after are expressions or ready-made (text, latex) pairs."""
+    (bt, bl), (at, al) = _shown(before), _shown(after)
+    return Step(rule, explain, bt, at, bl, al, ok)
+
+
+def _bracketed(e):
+    t, l = fmt(e), fmt_latex(e)
+    return (f"({t})", rf"\left({l}\right)") if e.is_Add or e.could_extract_minus_sign() else (t, l)
+
+
+def _times_conjugate(part, conj):
+    """(text, latex) of part times (conj), so a minus sign never reads as -i i."""
+    if part == 1:
+        return fmt(conj), fmt_latex(conj)
+    pt, pl = _bracketed(part)
+    return f"{pt}*({fmt(conj)})", rf"{pl}\left({fmt_latex(conj)}\right)"
+
+
+def _over_conjugate(top, bottom, conj):
+    (nt, nl), (dt, dl) = _times_conjugate(top, conj), _times_conjugate(bottom, conj)
+    return f"({nt})/({dt})", rf"\frac{{{nl}}}{{{dl}}}"
+
+
+def _conjugate(e):
+    value = _value(e)
+    return sp.re(value) - sp.im(value) * _I
+
+
+def _without_unit_factors(e):
+    """Typed 1/i is 1*(1/i), which prints as 1 followed by a fraction, like a mixed number."""
+    args = [_without_unit_factors(a) for a in e.args]
+    if e.is_Mul and sp.S.One in args and len(args) > 1:
+        args = [a for a in args if a != 1]
+        if len(args) == 1:
+            return args[0]
+    return e.func(*args, evaluate=False) if args and (e.is_Add or e.is_Mul or e.is_Pow) else e
 
 
 def solve_complex_expression(text, problem):
@@ -33,16 +72,22 @@ def solve_complex_expression(text, problem):
     cur = typed
     top, bottom = sp.fraction(sp.together(typed))
     if bottom.has(_I):
-        conj = bottom.xreplace({_I: -_I})
-        nxt = _ratio(sp.Mul(top, conj, evaluate=False), sp.Mul(bottom, conj, evaluate=False))
-        sol.steps.append(make_step("conjugate", "Multiply the top and the bottom by the conjugate of the bottom, "
-                                   "so the bottom has no i left.", cur, nxt, _same(cur, nxt)))
-        cur = nxt
-        nxt = _ratio(sp.expand(top * conj), sp.expand(bottom * conj))
-        sol.steps.append(make_step("expand", "Expand the top and the bottom.", cur, nxt, _same(cur, nxt)))
-        cur = nxt
-        parts = sp.expand_complex(_value(cur))
-        sol.steps.append(make_step("simplify", "Use i² = −1, then divide each part by the bottom.", cur, parts, _same(cur, parts)))
+        shown = Ratio(top, bottom)
+        if sp.fraction(typed)[1] == 1:
+            sol.steps.append(_step("one_fraction", "Write everything as one fraction.", _without_unit_factors(typed), shown,
+                                   _same(typed, top / bottom)))
+        if sp.simplify(sp.im(_value(bottom))) == 0:      # e.g. (1-i)(1+i): the bottom is already a real number
+            n, d, before = sp.expand(top), sp.expand(bottom), shown
+        else:
+            conj = _conjugate(bottom)
+            before = _over_conjugate(top, bottom, conj)
+            sol.steps.append(_step("conjugate", "Multiply the top and the bottom by the conjugate of the bottom, "
+                                   "so the bottom has no i left.", shown, before, _same(typed, top * conj / (bottom * conj))))
+            n, d = sp.expand(top * conj), sp.expand(bottom * conj)
+        sol.steps.append(_step("expand", "Expand the top and the bottom.", before, Ratio(n, d), _same(typed, n / d)))
+        parts = sp.expand_complex(_value(n / d))
+        sol.steps.append(_step("simplify", "Use i² = −1, then divide each part by the bottom.", Ratio(n, d), parts,
+                               _same(n / d, parts)))
         cur = parts
     else:
         nxt = sp.expand(cur)

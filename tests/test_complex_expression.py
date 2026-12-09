@@ -29,6 +29,27 @@ def test_division_uses_the_conjugate():
     assert [st.rule for st in solve("(1+i)/(1-i)").steps] == ["conjugate", "expand", "simplify"]
 
 
+def test_a_fraction_plus_a_number_is_put_over_one_bottom_first():
+    s = solve("1/i+1")
+    assert [st.rule for st in s.steps] == ["one_fraction", "conjugate", "expand", "simplify"]
+    assert s.steps[0].before_latex == r"1 + \frac{1}{i}" and s.steps[0].after_latex == r"\frac{i + 1}{i}"
+    assert s.steps[1].after_latex == r"\frac{\left(i + 1\right)\left(- i\right)}{i\left(- i\right)}"
+    assert s.answer == "1 - I" and s.verified
+
+
+@pytest.mark.parametrize("q", ["1/i+1", "1/i", "(1+i)/(1-i)", "(2+i)/(3-i)+1", "2/(1+i)+1/i", "3/(2i)", "1/(1+i)+1/(1-i)"])
+def test_fraction_steps_join_up_and_never_print_a_bare_minus_before_i(q):
+    s = solve(q)
+    assert s.verified and all(st.verified for st in s.steps)
+    assert all(a.after == b.before for a, b in zip(s.steps, s.steps[1:]))
+    assert not any(bad in text for st in s.steps for text in (st.before_latex, st.after_latex) for bad in ("- i i", "1 \\frac"))
+
+
+def test_a_bottom_that_is_already_real_has_no_conjugate_step():
+    s = solve("1/(1+i)+1/(1-i)")
+    assert [st.rule for st in s.steps] == ["one_fraction", "expand", "simplify"] and s.answer == "1"
+
+
 def test_i_next_to_other_letters_stays_a_variable():
     assert "I" not in solve("i*x+i*x").answer
 

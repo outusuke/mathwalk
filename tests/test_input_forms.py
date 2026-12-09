@@ -69,8 +69,32 @@ def test_euler_identity_shows_the_power_of_e_before_comparing():
 
 def test_euler_step_works_out_cosine_and_sine():
     lines = [x["latex"] for x in solve("e^(i*pi)+1=0").steps[0].substeps]
-    assert lines == [r"e^{i \pi} = \cos \pi + i\sin \pi", r"= -1 + i\cdot 0", "= -1"]
-    assert r"\frac{\sqrt{3} i}{2}" in solve("e^(i*pi/3)=1/2").steps[0].substeps[-1]["latex"]
+    assert lines[:3] == [r"e^{i \pi} = \cos \pi + i\sin \pi", r"= -1 + i\cdot 0", "= -1"]
+    assert r"\frac{\sqrt{3} i}{2}" in solve("e^(i*pi/3)=1/2").steps[0].substeps[-2]["latex"]
+
+
+@pytest.mark.parametrize("q, shown", [
+    ("e^(i*2)=e^(i*2)", "e^{2 i} = e^{2 i}"),
+    ("e^(-i*2)=e^(-2*i)", "e^{- 2 i} = e^{- 2 i}"),
+    ("e^(i*pi*2)=1", r"e^{2 \pi i} = 1"),
+])
+def test_the_euler_step_shows_the_exponent_worked_out(q, shown):
+    assert solve(q).steps[0].before_latex == shown
+
+
+@pytest.mark.parametrize("q, back", [
+    ("e^(i*pi)+1=0", r"\left(-1\right) + 1 = 0"),
+    ("-1=e^(i*pi)", r"-1 = \left(-1\right)"),
+    ("e^(i*pi)=e^(-i*pi)", r"\left(-1\right) = \left(-1\right)"),
+    ("2e^(i*pi)=-2", r"2 \left(-1\right) = -2"),
+    ("exp(i*pi)=-1", r"\left(-1\right) = -1"),
+    ("e^(i*2)=e^(i*2)", r"\left(\cos{\left(2 \right)} + i \sin{\left(2 \right)}\right) = "
+                       r"\left(\cos{\left(2 \right)} + i \sin{\left(2 \right)}\right)"),
+])
+def test_euler_step_puts_the_value_back_into_the_problem(q, back):
+    step = solve(q).steps[0]
+    assert step.rule == "euler_formula" and step.substeps[-1]["latex"] == back
+    assert step.walk[-2]["latex"] == back and step.walk[-1]["caption"] == "So we get:"
 
 
 def test_false_complex_identity_is_reported_false():

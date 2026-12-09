@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import sympy as sp
+from sympy.printing.latex import LatexPrinter
 from .errors import SOFT_ERRORS
 
 from .arithmetic import solve_arithmetic
@@ -311,16 +312,45 @@ def _euler_working(t):
     ]
 
 
+class _ValuesTex(LatexPrinter):
+    """Prints the problem with each key of `values` replaced by its text."""
+
+    def __init__(self, values):
+        super().__init__()
+        self.values = values
+
+    def _print(self, expr, **kwargs):
+        if isinstance(expr, sp.Basic) and expr in self.values:
+            return self.values[expr]
+        return super()._print(expr, **kwargs)
+
+
+def _evaluated_exponents(e):
+    """The expression as typed, with each exponent of e worked out, so i*2 shows as 2i and not i 2."""
+    args = [_evaluated_exponents(a) for a in e.args]
+    if isinstance(e, sp.Pow) and e.base == sp.E:
+        args[1] = args[1].doit()
+    elif isinstance(e, sp.exp):
+        args[0] = args[0].doit()
+    if e.is_Add or e.is_Mul or e.is_Pow:
+        return e.func(*args, evaluate=False)
+    return e.func(*args) if args else e
+
+
 def _euler_step(text, eq):
     left, right = normalize(text).split("=", 1)
     with i_as_unit(False):   # keep i as a plain symbol so the step can show the problem as typed
-        typed = sp.Eq(parse(left, evaluate=False), parse(right), evaluate=False)
+        typed = sp.Eq(_evaluated_exponents(parse(left, evaluate=False)), parse(right), evaluate=False)
     i = sp.Symbol("i")
-    powers = {p for side in (typed.lhs, typed.rhs) for p in side.atoms(sp.Pow)
-              if p.base == sp.E and p.exp.has(i) and not (p.exp.free_symbols - {i})}
+    powers = sorted({p for side in (typed.lhs, typed.rhs) for p in (*side.atoms(sp.Pow), *side.atoms(sp.exp))
+                     if p.base == sp.E and p.exp.has(i) and not (p.exp.free_symbols - {i})}, key=sp.default_sort_key)
     if not powers:
         return None
-    working = [line for p in sorted(powers, key=sp.default_sort_key) for line in _euler_working(sp.simplify(p.exp / i))]
+    angles = {p: sp.simplify(p.exp / i) for p in powers}
+    working = [line for p in powers for line in _euler_working(angles[p])]
+    shown = _ValuesTex({p: rf"\left({sp.latex(sp.expand_complex(sp.exp(sp.I * angles[p])))}\right)" for p in powers})
+    working.append(sub("Put the value back into the problem." if len(powers) == 1 else "Put the values back into the problem.",
+                       f"{shown.doprint(typed.lhs)} = {shown.doprint(typed.rhs)}"))
     value = (typed.lhs - typed.rhs).xreplace({i: sp.I})
     same = abs(complex(sp.N(value)) - complex(sp.N(eq.lhs - eq.rhs))) < 1e-9
     return make_step("euler_formula", "Euler's formula, e^(i*t) = cos(t) + i*sin(t), turns each power of e with an i "

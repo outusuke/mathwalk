@@ -58,3 +58,17 @@ def solve_complex_expression(text, problem):
     sol.answer, sol.answer_latex = fmt(final), fmt_latex(final)
     sol.verified = all(s.verified for s in sol.steps) and _same(typed, final)
     return sol
+
+
+def reduce_sides_step(text, eq):
+    """A step turning both sides of an equation in i alone into a + bi, or None if they already are."""
+    left, right = normalize(text).split("=", 1)
+    with i_as_unit(False):
+        typed = sp.Eq(parse(left, evaluate=False), parse(right, evaluate=False), evaluate=False)
+    if typed.free_symbols != {_I} or typed.atoms(sp.exp) or any(p.base == sp.E for p in typed.atoms(sp.Pow)):
+        return None
+    lhs, rhs = _value(typed.lhs), _value(typed.rhs)
+    if lhs == typed.lhs.xreplace({_I: sp.I}) and rhs == typed.rhs.xreplace({_I: sp.I}):
+        return None
+    return make_step("expand", "Multiply out each side and use i² = −1, so both sides are written as a + bi.",
+                     typed, sp.Eq(lhs, rhs, evaluate=False), _same(typed.lhs, lhs) and _same(typed.rhs, rhs))

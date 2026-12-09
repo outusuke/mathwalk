@@ -30,3 +30,24 @@ def test_division_uses_the_conjugate():
 
 def test_i_next_to_other_letters_stays_a_variable():
     assert "I" not in solve("i*x+i*x").answer
+
+
+@pytest.mark.parametrize("q, answer", [
+    ("(2-i)^3=(2-i)^3", "True"),
+    ("(4+3i)(2-i)=11+2i", "True"),
+    ("(4+3i)(2-i)=10", "False"),
+    ("i^2=-1", "True"),
+])
+def test_equations_in_i_alone_compare_two_complex_numbers(q, answer):
+    s = solve(q)
+    assert s.answer == answer and s.verified
+    assert "x" not in " ".join(st.explain for st in s.steps).replace("mix", "")
+
+
+def test_equation_in_i_multiplies_out_both_sides_first():
+    assert [st.rule for st in solve("(4+3i)(2-i)=11+2i").steps] == ["expand", "compare_sides"]
+
+
+@pytest.mark.parametrize("q, answer", [("2i+3=11", "i = 4"), ("i^2=4", "i = -2   or   i = 2")])
+def test_i_stays_a_variable_when_it_has_real_solutions(q, answer):
+    assert solve(q).answer == answer

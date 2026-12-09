@@ -58,6 +58,11 @@ def _derivative_order(m) -> int:
     return order
 
 
+I_BESIDE_LETTERS = ("i is next to another letter here, so it is read as an ordinary letter, and no answer is given that holds "
+                    "for every value of the letters. Put numbers in for the letters you are not solving for. "
+                    "(i is read as the imaginary unit only when it is the only letter.)")
+
+
 def _pick_var(expr, var: str | None) -> sp.Symbol:
     syms = sorted(expr.free_symbols, key=lambda s: s.name)
     if var:
@@ -194,7 +199,10 @@ def _solve_equation(text, var, problem):
         return _constant_equation(eq, text, problem)
     x = _pick_var(eq.lhs + eq.rhs, var)
     if (eq.lhs.free_symbols | eq.rhs.free_symbols) - {x}:   # symbolic constants, e.g. x + y = 3
-        return _linear_in_parameters(eq, x, problem) or _generic_equation(eq, x, problem)
+        sol = _linear_in_parameters(eq, x, problem)
+        if sol is None and sp.Symbol("i") in eq.lhs.free_symbols | eq.rhs.free_symbols:
+            raise UnsupportedProblem(I_BESIDE_LETTERS)
+        return sol or _generic_equation(eq, x, problem)
     if (eq.lhs - eq.rhs).has(sp.I):
         sol = solve_complex_equation(eq, x, problem)
         if sol is None:

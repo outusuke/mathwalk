@@ -1,6 +1,7 @@
 import pytest
 
 from mathwalk import solve
+from mathwalk.engine import UnsupportedProblem
 
 
 @pytest.mark.parametrize("q, answer", [
@@ -52,3 +53,17 @@ def test_equation_in_i_multiplies_out_both_sides_first():
 def test_i_alone_is_always_the_imaginary_unit(q, answer):
     assert solve(q).answer == answer
 
+
+@pytest.mark.parametrize("q, var", [("i*x=6", "x"), ("i*x=6", "i"), ("2i*x=6", "x"), ("x^2+i=0", "x"), ("i*x+y=6", "x")])
+def test_i_next_to_another_letter_is_refused_not_given_an_odd_answer(q, var):
+    with pytest.raises(UnsupportedProblem, match="read as an ordinary letter"):
+        solve(q, var=var)
+
+
+def test_i_next_to_another_letter_still_solves_when_the_answer_holds_for_every_value():
+    s = solve("x+i=3", var="x")
+    assert s.answer == "x = 3 - i" and s.verified
+
+
+def test_other_letters_in_a_coefficient_are_left_as_they_were():
+    assert solve("y*x=6", var="x").type == "equation_generic"

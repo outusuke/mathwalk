@@ -138,7 +138,7 @@ class _Walker:
         elif n == "PowerRule":
             e = r.exp
             why = ("Power rule: ∫ xⁿ dx = xⁿ⁺¹ / (n+1), here n = " + fmt(e) + ".") if e != -1 else "∫ 1/x dx = ln|x|."
-            self._leaf("power_rule", why, r, walk=(lambda F, bl, al: power_walk(v, e, F, bl, al)) if (f == v**e and e != -1) else None)
+            self._leaf("power_rule", why, r, walk=(lambda F, bl, al: power_walk(_disp(v), e, F, bl, al)) if (f == v**e and e != -1) else None)
         elif n == "PartsRule":
             u, dv = r.u, r.dv
             du = sp.diff(u, v)
@@ -154,26 +154,26 @@ class _Walker:
                                sub(f"Differentiate u: du = {fmt(du)} dx."),
                                sub(f"Integrate dv: v = {fmt(vv)}."),
                                sub("Plug into u·v − ∫ v du.")],
-                     walk=parts_walk(_disp(u), _disp(dv), _disp(du), _disp(vv), v, "Integration by parts: split the integrand into u and dv.", bl, afterl, None))
+                     walk=parts_walk(_disp(u), _disp(dv), _disp(du), _disp(vv), _disp(v), "Integration by parts: split the integrand into u and dv.", bl, afterl, None))
             self.emit(r.second_step)
         elif n == "URule":
             uf = r.u_func
             du = sp.diff(uf, v)
             self.add("u_substitution",
-                     f"Substitute u = {fmt(uf)}, so du = {fmt(du)} dx.",
+                     f"Substitute u = {fmt(_disp(uf))}, so du = {fmt(_disp(du))} dx.",
                      b, _I(r.substep.integrand, r.u_var), bl, _IL(r.substep.integrand, r.u_var),
                      ok=same_expr(f, r.substep.integrand.subs(r.u_var, uf) * du),
                      substeps=[sub("Replace every x-part by u and dx by du / (dx/du); only u should remain.")],
-                     walk=usub_walk(_disp(uf), _disp(du), r.u_var, r.substep.integrand, v,
-                                    f"Substitute u = {fmt(uf)}, so du = {fmt(du)} dx.", bl, _IL(r.substep.integrand, r.u_var)))
+                     walk=usub_walk(_disp(uf), _disp(du), r.u_var, r.substep.integrand, _disp(v),
+                                    f"Substitute u = {fmt(_disp(uf))}, so du = {fmt(_disp(du))} dx.", bl, _IL(r.substep.integrand, r.u_var)))
             self.emit(r.substep)
             Fu = sp.integrate(r.substep.integrand, r.u_var)
             res = Fu.subs(r.u_var, uf)
-            self.add("back_substitute", f"Substitute back u = {fmt(uf)}.", fmt(_disp(Fu)), fmt(res),
-                     sp.latex(_disp(Fu)), sp.latex(res), self._d(res, f, v),
-                     walk=back_walk(_disp(Fu), r.u_var, _disp(uf), res),
-                     substeps=[sub(f"We introduced u as a helper. The original problem is in {fmt(v)}, so the answer must be too."),
-                               sub(f"Replace every u by {fmt(_disp(uf))}.", rf"u = {sp.latex(_disp(uf))} \;\Rightarrow\; {sp.latex(res)}")])
+            self.add("back_substitute", f"Substitute back u = {fmt(_disp(uf))}.", fmt(_disp(Fu)), fmt(_disp(res)),
+                     sp.latex(_disp(Fu)), sp.latex(_disp(res)), self._d(res, f, v),
+                     walk=back_walk(_disp(Fu), r.u_var, _disp(uf), _disp(res)),
+                     substeps=[sub(f"We introduced u as a helper. The original problem is in {fmt(_disp(v))}, so the answer must be too."),
+                               sub(f"Replace every u by {fmt(_disp(uf))}.", rf"u = {sp.latex(_disp(uf))} \;\Rightarrow\; {sp.latex(_disp(res))}")])
         elif n == "RewriteRule":
             self.add("rewrite", "Rewrite the integrand into an easier form.", b, _I(r.rewritten, v), bl, _IL(r.rewritten, v),
                      ok=same_expr(f, r.rewritten),

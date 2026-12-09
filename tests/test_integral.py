@@ -34,3 +34,11 @@ def test_by_parts_shows_the_minus_before_the_new_integral():
     assert parts("integrate ln(x)") == ["x*log(x) − ∫ 1 dx"]
     assert parts("integrate x^2*sin(x)") == ["-x^2*cos(x) − ∫ -2*x*cos(x) dx",
                                              "-2*x*sin(x) − ∫ -2*sin(x) dx"]
+
+
+@pytest.mark.parametrize("q", ["integrate 1/(x*ln(x))", "integrate sin(x)*cos(x)", "integrate x*exp(x^2)"])
+def test_internal_variable_names_never_reach_the_steps(q):
+    sol = solve(q)
+    for run in [sol.steps] + [m["steps"] for m in sol.methods]:
+        for st in run:
+            assert "_u" not in repr((st.explain, st.before, st.after, st.before_latex, st.after_latex, st.substeps, st.walk))

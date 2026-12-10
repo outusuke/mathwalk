@@ -22,9 +22,11 @@ button{padding:12px 18px;font-size:1rem;border:0;border-radius:10px;background:v
 .keys{display:none;gap:6px;margin:10px 0 0;overflow-x:auto}
 .keys button{flex:1 0 auto;min-width:44px;background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:1.1rem}
 @media (pointer:coarse){.keys{display:flex}.ex button{padding:9px 12px;font-size:.9rem}}
-math-field{flex:1;min-width:0;padding:8px 12px;font-size:1.4rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);--caret-color:var(--accent)}
+math-field{flex:1;min-width:0;min-height:4.2rem;padding:12px 16px;font-size:clamp(1.9rem,6vw,2.6rem);display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);--caret-color:var(--accent)}
 math-field::part(menu-toggle){display:none}
 math-field:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
+.modebar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.mode{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem}
 .live{margin:10px 2px 0;min-height:1.9em;overflow-x:auto;overflow-y:hidden;color:var(--text);font-size:1.15rem}
 .share{display:block;background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
@@ -123,6 +125,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
 <body>
 <main>
   <h1>MathSteps</h1>
+  <div class="modebar"><button id="editor" type="button" class="mode">Use the math editor</button></div>
   <div class="row">
     <input id="q" aria-label="Problem to solve" placeholder="e.g. 2x+3=11, x^2-5x+6=0, d/dx x^2*sin(x)" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="go">Solve</button>
@@ -131,7 +134,6 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
   <div class="keys" id="keys" role="group" aria-label="Math symbols"></div>
   <div class="ex recent" id="recent" hidden></div>
   <div class="ex" id="ex"></div>
-  <label class="opt"><input type="checkbox" id="editor" style="flex:none;padding:0"> Math editor: build fractions, roots and powers with templates</label>
   <label class="opt"><input type="checkbox" id="ivar" style="flex:none;padding:0"> i is a variable, not the imaginary unit</label>
   <label class="opt"><input type="checkbox" id="hl" checked style="flex:none;padding:0"> Highlight what changed in each step</label>
   <div id="out" aria-live="polite"></div>
@@ -568,16 +570,16 @@ async function readEditor(quiet){
 }
 async function setEditor(on){
   if(on){
-    try{ await loadEditor(); }catch(_){ $("editor").checked = false; showError("The math editor could not be loaded."); return; }
+    try{ await loadEditor(); }catch(_){ showError("The math editor could not be loaded."); return; }
     seedEditor($("q").value);
   } else if(editorOn) await readEditor(true);       // keep what was built in the editor
-  editorOn = on; $("editor").checked = on;
+  editorOn = on; $("editor").textContent = on ? "Type text instead" : "Use the math editor";
   $("q").hidden = on; $("keys").hidden = on; if(mf) mf.hidden = !on; $("live").textContent = "";
   if(on) mf.focus(); else drawLive();
   try{ localStorage.setItem("editor", on ? "1" : "0"); }catch(_){}
 }
 async function submit(){ if(!editorOn || await readEditor()) solve(); }
-$("editor").onchange = () => setEditor($("editor").checked);
+$("editor").onclick = () => setEditor(!editorOn);
 $("ivar").onchange = () => { if($("q").value.trim() && $("out").textContent) solve(); };
 $("hl").onchange = () => $("out").classList.toggle("nohl", !$("hl").checked);
 fromHash(); drawLive();

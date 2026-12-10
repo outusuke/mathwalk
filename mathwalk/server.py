@@ -33,8 +33,8 @@ _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 RATE_PER_MINUTE = 60    # solves per client address
 MAX_PER_CLIENT = 2      # solves one client may have running at once
 # Children come from a fork server, not from this threaded process: forking while other threads hold locks can deadlock the child.
-_CTX = mp.get_context("forkserver" if "forkserver" in mp.get_all_start_methods() else "spawn")
-if _CTX.get_start_method() == "forkserver":
+_CTX = None if os.environ.get("MATHWALK_IN_PROCESS") else mp.get_context("forkserver" if "forkserver" in mp.get_all_start_methods() else "spawn")
+if _CTX and _CTX.get_start_method() == "forkserver":
     _CTX.set_forkserver_preload(["mathwalk"])
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")

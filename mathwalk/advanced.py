@@ -5,6 +5,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import solve_linear
+from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
@@ -102,9 +103,12 @@ def solve_rational(eq, x, problem):
                       sub("Forbidden: " + ", ".join(f"{x} = {fmt(b)}" for b in bad) + ". Remember them for the end.")]))
     new = _eq(sp.expand(sp.cancel(eq.lhs * lcd)), sp.expand(sp.cancel(eq.rhs * lcd)))
     said, bal = balance(eq, new, "*", lcd)
+    ex = f"{said} to clear the fractions."
     sol.steps.append(make_step(
-        "clear_denominators", f"{said} to clear the fractions.", eq, new,
+        "clear_denominators", ex, eq, new,
         set(sp.solve(new, x)) - set(bad) == set(sp.solve(eq, x)) and bal,
+        walk=balance_walk(fmt_latex(eq), fmt_latex(eq.lhs), fmt_latex(eq.rhs), "*", paren(sp.latex(lcd), lcd.is_Add),
+                          fmt_latex(new.lhs), fmt_latex(new.rhs), ex, "Each fraction cancels with its denominator.", green="lr"),
         substeps=[sub(f"Multiply EVERY term on both sides by {fmt(lcd)}, the smallest expression that all denominators divide into.",
                       rf"{fmt_latex(eq.lhs)} \cdot {_par(lcd)} = {fmt_latex(eq.rhs)} \cdot {_par(lcd)}"),
                   sub("Each fraction now cancels with its denominator, so no fractions remain.", fmt_latex(new))]))

@@ -7,6 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
+from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
 from . import trig_walks as TW
 from . import verify as V
@@ -375,6 +376,9 @@ def solve_log(eq, x, problem):
         said, bal = balance(sp.Eq(merged_arg.expr, exp_val, evaluate=False), cleared, "*", den)
         sol.steps.append(make_step("clear_denominator", f"{said}.", expo, cleared,
                                    V.is_zero(merged_arg.expr - lhs_new, positive_logs=True) and sp.simplify(lhs_new * den - num) == 0 and bal,
+                                   walk=balance_walk(fmt_latex(merged_arg.expr) + " = " + fmt_latex(exp_val), fmt_latex(merged_arg.expr), fmt_latex(exp_val),
+                                                     "*", paren(sp.latex(den), den.is_Add), fmt_latex(cleared.lhs), fmt_latex(cleared.rhs),
+                                                     f"{said}.", "Multiply it in on the right; on the left the denominator cancels.", green="lr"),
                                    substeps=[sub(f"There is a fraction with {fmt(den)} in the denominator. Multiply BOTH sides by {fmt(den)} so it cancels.",
                                                  rf"{fmt_latex(merged_arg.expr)} \cdot {sp.latex(den)} = {fmt_latex(exp_val)} \cdot {sp.latex(den)}"),
                                              sub("The denominator cancels on the left; on the right we multiply it in.", fmt_latex(cleared))]))

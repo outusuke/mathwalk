@@ -649,3 +649,13 @@ def test_exponential_method_picker_switches_steps(page):
     page.click(".alt2")
     assert "Write both sides as powers of 2" in page.inner_text("#out")
     assert not page.errors and no_sideways_scroll(page)
+
+
+def test_balance_pages_show_red_move_and_red_cancel_line(page):
+    solve(page, "3x+3=12", show_all=True)
+    page.locator(".step .how").nth(1).click()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    stroke = page.evaluate("getComputedStyle(document.querySelector('#vstage .bd-cancel svg line')).stroke")
+    assert stroke == page.evaluate("(()=>{const d=document.createElement('i');d.style.color=getComputedStyle(document.documentElement).getPropertyValue('--bad');"
+                                   "document.body.appendChild(d);return getComputedStyle(d).color})()")

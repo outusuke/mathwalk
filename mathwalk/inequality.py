@@ -8,6 +8,7 @@ from .errors import SOFT_ERRORS
 from sympy.calculus.util import continuous_domain
 
 from .balance import balance
+from .linear import divide_walk
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from . import verify as V
 from .parser import ParseError, parse
@@ -224,7 +225,8 @@ def _solve_linear(l, op, r, x, truth, problem):
             subs.append(sub(f"{fmt(a)} is positive, so the inequality sign stays the same ('{op}')."))
         subs.append(sub(f"{fmt(-b)} ÷ {fmt(a)} = {fmt(-b / a)}, so we get {fmt(end)}.", fmt_latex(end)))
         sol.steps.append(make_step("divide_both_sides", why, cur, end,
-                                   V.same_set(sp.solveset(end, x, R), truth) and bal, substeps=subs))
+                                   V.same_set(sp.solveset(end, x, R), truth) and bal, substeps=subs,
+                                   walk=divide_walk(cur, end, a, why, _LATEX[op], _LATEX[new_op])))
     return _finish(sol, truth, x)
 
 

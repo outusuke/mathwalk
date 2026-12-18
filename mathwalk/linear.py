@@ -8,7 +8,7 @@ from .errors import SOFT_ERRORS
 
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
-from .walkthrough import tex_frame
+from .walkthrough import balance_walk, long_division, strike, tex_frame
 from .verify import is_zero, same_set, solution_set
 
 
@@ -31,26 +31,26 @@ def _mark(expr, pick, cls="hl-old") -> str:
 def _shift_walk(cur, new, v, side, explain):
     """Balance method for 'subtract/add v on both sides': show the term, write it under both sides, simplify."""
     neg = v.could_extract_minus_sign()
-    op = rf"\htmlClass{{hl-new}}{{{'+' if neg else '-'}\,{sp.latex(-v if neg else v)}}}"
-    side_l, side_r = (cur.lhs, cur.rhs)
     pick_l = (lambda t: t == v) if side == "l" else (lambda t: False)
     pick_r = (lambda t: t == v) if side == "r" else (lambda t: False)
-    return [
-        tex_frame(f"{_mark(side_l, pick_l)} = {_mark(side_r, pick_r)}", explain),
-        tex_frame(f"{sp.latex(side_l)} {op} = {sp.latex(side_r)} {op}",
-                  "Do the same to both sides so the equation stays balanced."),
-        tex_frame(fmt_latex(new), "Simplify: the terms on one side cancel, and we combine the other side."),
-    ]
+    return balance_walk(f"{_mark(cur.lhs, pick_l)} = {_mark(cur.rhs, pick_r)}", sp.latex(cur.lhs), sp.latex(cur.rhs),
+                        "+" if neg else "-", sp.latex(-v if neg else v), fmt_latex(new.lhs), fmt_latex(new.rhs), explain,
+                        "Simplify: the terms on one side cancel, and we combine the other side.",
+                        green="r" if side == "l" else "l")
 
 
-def _divide_walk(cur, new, a, explain):
-    d = rf"\htmlClass{{hl-new}}{{{sp.latex(a)}}}"
-    return [
-        tex_frame(fmt_latex(cur), explain),
-        tex_frame(rf"\frac{{{sp.latex(cur.lhs)}}}{{{d}}} = \frac{{{sp.latex(cur.rhs)}}}{{{d}}}",
-                  f"Divide both sides by {fmt(a)}."),
-        tex_frame(fmt_latex(new), f"On the left {fmt(cur.lhs)} ÷ {fmt(a)} leaves x; on the right {fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}."),
-    ]
+def divide_walk(cur, new, a, explain, rel="=", rel_after=None):
+    """Balance method for 'divide both sides by a'; also used for inequalities (rel_after is the flipped sign)."""
+    k = sp.latex(a)
+    struck = calc = None
+    if cur.lhs == a * new.lhs and a.is_Integer and abs(a) != 1:
+        struck = (rf"\dfrac{{{strike(k)}\,{sp.latex(new.lhs)}}}{{{strike(k)}}} {rel_after or rel} "
+                  rf"\dfrac{{{sp.latex(cur.rhs)}}}{{{k}}}")
+    if a.is_Integer and a > 1 and cur.rhs.is_Integer and cur.rhs > 0 and cur.rhs % a == 0:
+        calc = long_division(int(cur.rhs), int(a))["frames"][-1:]   # the finished sum, as a side note
+    return balance_walk(fmt_latex(cur), fmt_latex(cur.lhs), fmt_latex(cur.rhs), "/", k, fmt_latex(new.lhs), fmt_latex(new.rhs),
+                        explain, f"On the left {fmt(cur.lhs)} ÷ {fmt(a)} leaves {fmt(new.lhs)}; on the right {fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}.",
+                        rel, rel_after, struck=struck, calc=calc)
 
 
 def _check_walk(eq, x, v, ph, lv, rv):
@@ -99,8 +99,10 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
     if hl == hr != 0:       # e.g. x^2 on both sides: it cancels, which is why this is still linear
         new_l, new_r = sp.expand(l - hl), sp.expand(r - hr)
         said, bal = balance(cur, _eq(new_l, new_r), "-", hl)
-        push("cancel_higher_terms", f"{said}; the same power of x is on both sides, so it cancels.",
-             _eq(new_l, new_r), balanced=bal, substeps=both("-", hl))
+        ex = f"{said}; the same power of x is on both sides, so it cancels."
+        push("cancel_higher_terms", ex, _eq(new_l, new_r), balanced=bal, substeps=both("-", hl),
+             walk=balance_walk(fmt_latex(cur), fmt_latex(cur.lhs), fmt_latex(cur.rhs), "-", sp.latex(hl), fmt_latex(new_l), fmt_latex(new_r),
+                               ex, "Simplify: the terms cancel.", green="lr"))
         l, r = new_l, new_r
         pl, pr = sp.Poly(l, x), sp.Poly(r, x)
     dens = [c.q for c in (*pl.all_coeffs(), *pr.all_coeffs()) if c.is_Rational]
@@ -108,8 +110,11 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
     if lcd > 1:
         new_l, new_r = sp.expand(l * lcd), sp.expand(r * lcd)
         said, bal = balance(cur, _eq(new_l, new_r), "*", lcd)
-        push("clear_fractions", f"{said}, the least common denominator, to clear the fractions.",
-             _eq(new_l, new_r), balanced=bal, substeps=[sub(f"The denominators are {', '.join(str(d) for d in sorted(set(dens)) if d > 1)}; their LCD is {lcd}."),
+        ex = f"{said}, the least common denominator, to clear the fractions."
+        push("clear_fractions", ex, _eq(new_l, new_r), balanced=bal,
+             walk=balance_walk(fmt_latex(cur), fmt_latex(cur.lhs), fmt_latex(cur.rhs), "*", sp.latex(lcd), fmt_latex(new_l), fmt_latex(new_r),
+                               ex, "Multiply every term and cancel the denominators.", green="lr"),
+             substeps=[sub(f"The denominators are {', '.join(str(d) for d in sorted(set(dens)) if d > 1)}; their LCD is {lcd}."),
                                  sub(f"Multiply every term on both sides by {lcd}.")])
         l, r = new_l, new_r
         pl, pr = sp.Poly(l, x), sp.Poly(r, x)
@@ -145,7 +150,7 @@ def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:
             said, bal = balance(cur, new_eq, "/", a)
             push("divide_both_sides", f"{said}.", new_eq,
                  [sub(f"Do the same to both sides:  ({fmt(cur.lhs)}) / {fmt(a)} = ({fmt(cur.rhs)}) / {fmt(a)}")],
-                 walk=_divide_walk(cur, new_eq, a, f"{said}."), balanced=bal)
+                 walk=divide_walk(cur, new_eq, a, f"{said}."), balanced=bal)
         sol.answer, sol.answer_latex = fmt(cur), fmt_latex(cur)
         v = cur.rhs                      # check by substituting back into the ORIGINAL equation
         ph = sp.Symbol(f"({fmt(v)})")

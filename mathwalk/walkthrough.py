@@ -107,6 +107,44 @@ def circle_frame(guide, points, caption, arc=None, turn=None, var=None, callout=
             "caption": caption, "callout": {"text": callout} if callout else None}
 
 
+def _cls(name: str, s: str) -> str:
+    return rf"\htmlClass{{{name}}}{{{s}}}"
+
+
+def strike(s: str) -> str:
+    """LaTeX of `s` crossed out in red."""
+    return _cls("bd-cancel", rf"\cancel{{{s}}}")
+
+
+def paren(latex: str, needed: bool = True) -> str:
+    return rf"\left({latex}\right)" if needed else latex
+
+
+def balance_walk(before, left, right, op, k, after_l, after_r, explain, done, rel="=", rel_after=None,
+                 green="", struck=None, calc=None) -> list[dict]:
+    """Blackboard pages for 'do the same to both sides': the move in red under both sides, what cancels
+    crossed out, then the new side(s) in green. `green` is "l", "r" or "lr". `struck` is the LaTeX of the
+    cancelling page, `calc` extra frames for a side calculation, `rel_after` a flipped inequality sign."""
+    def both(r):
+        if op in "+-":
+            m = _cls("bd-op", rf"{op}\,{k}")
+            return rf"{left} {m} {r} {right} {m}"
+        m = _cls("bd-op", k)
+        if op == "*":
+            return rf"{m}\cdot\left({left}\right) {r} {m}\cdot\left({right}\right)"
+        return rf"\dfrac{{{left}}}{{{m}}} {r} \dfrac{{{right}}}{{{m}}}"
+
+    frames = [tex_frame(before, explain), tex_frame(both(rel), "Do the same to both sides so the equation stays balanced.")]
+    if rel_after and rel_after != rel:
+        frames.append(tex_frame(both(_cls("bd-op", rel_after)), "Dividing by a negative number flips the inequality sign."))
+    if struck:
+        frames.append(tex_frame(struck, "Cross out what cancels."))
+    frames += calc or []
+    mark = lambda t, on: _cls("bd-res", t) if on else t
+    frames.append(tex_frame(rf"{mark(after_l, 'l' in green)} {rel_after or rel} {mark(after_r, 'r' in green)}", done))
+    return frames
+
+
 class Board:
     """A grid of digits that is built up one frame at a time."""
 

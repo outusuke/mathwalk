@@ -70,7 +70,7 @@ def test_every_step_has_a_pager():
 
 def test_linear_balance_method_and_check_pages():
     sol = solve("2x+3=11")
-    assert sol.steps[0].walk[1]["latex"].count("hl-new") == 2          # "-3" written under both sides
+    assert sol.steps[0].walk[1]["latex"].count("bd-op") == 2           # "-3" written under both sides
     chk = sol.steps[-1].walk
     assert "checkmark" in chk[-1]["latex"] and "Replace x" in chk[0]["caption"]
 
@@ -131,3 +131,28 @@ def test_decimal_point_and_zero_share_one_page():
     fr = long_division(288, 11)["frames"]
     caps = [f["caption"] for f in fr]
     assert sum("decimal point" in c for c in caps) == 1 and not any(c == "Bring down a zero" for c in caps)
+
+
+def _latex(st):
+    return [f["latex"] for f in st.walk if f["kind"] == "tex"]
+
+
+def test_balance_pages_use_red_move_green_result_and_crossed_out_factor():
+    sub, div, _ = solve("3x+3=12").steps
+    assert "bd-res}{9}" in _latex(sub)[-1]
+    t = _latex(div)
+    assert t[1].count("bd-op") == 2 and "cancel{3}" in t[2] and t[-1] == "x = 3"
+    assert any(f["kind"] == "grid" for f in div.walk)                    # 9 : 3 side calculation
+
+
+def test_balance_pages_for_multiplying_and_negative_division():
+    mul = next(st for st in solve("x/2+x/3=5").steps if st.rule == "clear_fractions")
+    assert _latex(mul)[1].startswith(r"\htmlClass{bd-op}{6}\cdot") and _latex(mul)[-1].count("bd-res") == 2
+    div = next(st for st in solve("-2x+3<7").steps if st.rule == "divide_both_sides")
+    assert any("bd-op}{>}" in x for x in _latex(div)) and _latex(div)[-1] == "x > -2"      # sign flip page
+
+
+def test_balance_pages_for_denominators_and_variable_terms():
+    for q, rule in [("(x+1)/(x-2)=3", "clear_denominators"), ("5x-7=3x+9", "subtract_variable_term")]:
+        st = next(st for st in solve(q).steps if st.rule == rule)
+        assert "bd-op" in _latex(st)[1] and "bd-res" in _latex(st)[-1], q

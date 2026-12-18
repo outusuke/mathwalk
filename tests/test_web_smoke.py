@@ -663,3 +663,19 @@ def test_balance_board_shows_every_line_with_red_cancel_and_no_scrollbars(page):
     assert stroke == bad
     assert page.evaluate("[...document.querySelectorAll('.bmath')].every(m => m.scrollHeight <= m.clientHeight + 1)")
     assert no_sideways_scroll(page)
+
+
+def test_math_boxes_never_get_their_own_scrollbars(page):
+    boxes = ("document.querySelectorAll('.math,.live,.bmath,.vtex')")
+    for q in ("x/2+x/3=5", "lim x->0 sin(x)/x"):
+        solve(page, q, show_all=True)
+        page.locator(".step .how, .board").first.scroll_into_view_if_needed()
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+            assert page.evaluate(f"[...{boxes}].every(e => !e.offsetParent || e.scrollHeight <= e.clientHeight + 1)"), q
+        if page.locator(".step .how").count():
+            page.locator(".step .how").first.click()
+            for _ in range(8):
+                assert page.evaluate(f"[...{boxes}].every(e => !e.offsetParent || e.scrollHeight <= e.clientHeight + 1)"), q
+                page.keyboard.press("ArrowRight")
+            page.keyboard.press("Escape")

@@ -655,7 +655,7 @@ def test_balance_board_shows_every_line_with_red_cancel_and_no_scrollbars(page):
     page.set_viewport_size({"width": 1600, "height": 900})
     solve(page, "3x+3=12", show_all=True)
     second = page.locator(".board").nth(1)
-    assert page.locator(".board").count() == 2 and second.locator(".bline").count() == 4
+    assert page.locator(".board").count() == 3 and second.locator(".bline").count() == 4
     assert "9 ÷ 3 = 3" in second.locator(".bmargin").inner_text() and not second.locator("button").count()
     stroke = page.evaluate("getComputedStyle(document.querySelector('.board .bd-cancel svg line')).stroke")
     bad = page.evaluate("(()=>{const d=document.createElement('i');d.style.color=getComputedStyle(document.documentElement).getPropertyValue('--bad');"
@@ -679,3 +679,17 @@ def test_math_boxes_never_get_their_own_scrollbars(page):
                 assert page.evaluate(f"[...{boxes}].every(e => !e.offsetParent || e.scrollHeight <= e.clientHeight + 1)"), q
                 page.keyboard.press("ArrowRight")
             page.keyboard.press("Escape")
+
+
+def test_check_and_elimination_and_cancel_are_boards_with_colours(page):
+    for q, cls in (("3x+3=12", ["bd-res"]), ("2x+3y=7, 3x-2y=4", ["bd-op", "bd-cancel", "bd-res"]),
+                   ("(x^2-4)/(x-2)", ["bd-cancel", "bd-res"]), ("lim x->2 (x^2-4)/(x-2)", ["bd-cancel", "bd-res"])):
+        solve(page, q, show_all=True)
+        assert not page.locator(".board button").count(), q
+        for c in cls:
+            assert page.locator(f".board .{c}").count(), (q, c)
+        assert page.evaluate("[...document.querySelectorAll('.bmath')].every(m => m.scrollHeight <= m.clientHeight + 1 && m.scrollWidth <= m.clientWidth + 1)"), q
+        assert not page.errors and no_sideways_scroll(page)
+    solve(page, "3x+3=12", show_all=True)
+    check = page.locator(".board").last
+    assert check.locator(".bline").count() == 3 and "12=12" in check.locator(".bline").last.inner_text().replace(" ", "").replace("\n", "")

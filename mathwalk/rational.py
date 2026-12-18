@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import sympy as sp
 
+from .limit_walks import cancel_lines
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .verify import same_expr
+from .walkthrough import board_frame, result as green
 
 
 def _frac(n, d):
@@ -77,13 +79,17 @@ def simplify_rational(expr, problem) -> Solution | None:
     result = sp.cancel(tog)
     bad = sorted(sp.solve(den, x), key=lambda r: sp.re(sp.N(r)))
     cancelled = sp.factor(g)
+    factored_tex, struck_tex, _ = cancel_lines(num, den, x)
     note = f"{x} ≠ {', '.join(fmt(b) for b in bad)}" if bad else ""
     sol.steps.append(make_step(
         "cancel_common_factor",
         f"Cancel the common factor {fmt(cancelled)} from the top and the bottom."
         + (f" (This is only allowed when {note}.)" if note else ""),
         factored, result, same_expr(factored.expr, result),
-        substeps=[sub("A factor that appears in both numerator and denominator divides to 1: (a·b)/a = b.")]))
+        substeps=[sub("A factor that appears in both numerator and denominator divides to 1: (a·b)/a = b.")],
+        walk=[board_frame(factored_tex, "Factor the top and the bottom."),
+              board_frame(struck_tex, f"Both contain the factor {fmt(cancelled)}: cross it out."),
+              board_frame(green(fmt_latex(result)), "What is left.")]))
     sol.answer = fmt(result) + (f"   ({note})" if note else "")
     sol.answer_latex = fmt_latex(result) + (rf"\quad ({x} \neq {', '.join(fmt_latex(b) for b in bad)})" if bad else "")
     sol.verified = all(s.verified for s in sol.steps)

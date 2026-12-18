@@ -164,3 +164,18 @@ def test_balance_frames_are_flagged_for_the_board_and_carry_the_side_sum():
     assert [f["latex"] for f in board][-1] == "x = 3" and all(f["kind"] == "tex" for f in board)
     assert [f["margin"] for f in board if "margin" in f] == ["9 ÷ 3 = 3"]
     assert any(f["kind"] == "grid" and not f.get("board") for f in div.walk)           # the pager keeps the long division
+
+
+def test_check_elimination_and_cancel_walks_are_boards():
+    def walk(q, rule):
+        return next(st.walk for st in solve(q).steps if st.rule == rule)
+    chk = walk("3x+3=12", "check")
+    assert all(f["board"] for f in chk) and [f["latex"].split(" =")[0] for f in chk] == [r"3 \cdot 3 + 3", "9 + 3", "12"]
+    assert "bd-res" in chk[-1]["latex"] and "checkmark" in chk[-1]["latex"]
+    scale = walk("2x+3y=7, 3x-2y=4", "scale_equations")
+    assert all(f["board"] for f in scale) and scale[1]["latex"].count("bd-op") == 4 and "bd-res" in scale[-1]["latex"]
+    add = walk("2x+3y=7, 3x-2y=4", "add_equations")
+    assert all(f["board"] for f in add) and add[1]["latex"].count("bd-cancel") == 2 and "bd-res" in add[1]["latex"]
+    for q, rule in (("(x^2-4)/(x-2)", "cancel_common_factor"), ("lim x->2 (x^2-4)/(x-2)", "factor_and_cancel")):
+        w = walk(q, rule)
+        assert all(f["board"] for f in w) and any("bd-cancel" in f["latex"] for f in w) and "bd-res" in w[-1]["latex"], q

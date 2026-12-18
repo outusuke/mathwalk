@@ -8,7 +8,7 @@ from .errors import SOFT_ERRORS
 
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
-from .walkthrough import balance_walk, long_division, strike, tex_frame
+from .walkthrough import balance_walk, check_board, long_division, strike
 from .verify import is_zero, same_set, solution_set
 
 
@@ -62,20 +62,21 @@ def _check_walk(eq, x, v, ph, lv, rv):
     from .arithmetic import solve_arithmetic
     from .parser import parse
     ls, rs = fmt(eq.lhs.subs(x, ph)), fmt(eq.rhs.subs(x, ph))
-    frames = [tex_frame(f"{sp.latex(parse(ls, evaluate=False), order='none')} = {sp.latex(parse(rs, evaluate=False), order='none')}",
-                        f"Replace x with {fmt(v)} in the original equation.")]
-    for name, s, val in (("left", ls, lv), ("right", rs, rv)):
+    chains = []
+    for s, val in ((ls, lv), (rs, rv)):
+        chain = [sp.latex(parse(s, evaluate=False), order="none")]
         try:
-            chain = [sp.latex(parse(s, evaluate=False), order="none")] + [st.after_latex for st in solve_arithmetic(s).steps]
+            chain += [st.after_latex for st in solve_arithmetic(s).steps]
         except SOFT_ERRORS:
-            chain = [sp.latex(parse(s, evaluate=False), order="none"), sp.latex(val)]
-        if len(chain) > 1:
-            frames.append(tex_frame(" = ".join(chain), f"Work out the {name} side."))
+            chain.append(sp.latex(val))
+        chains.append(chain)
+    n = max(map(len, chains))
+    lines = [tuple(c[min(i, len(c) - 1)] for c in chains) for i in range(n)]
+    if lines[-1] != (sp.latex(lv), sp.latex(rv)):
+        lines.append((sp.latex(lv), sp.latex(rv)))
     ok = is_zero(lv - rv)
-    tick = r"\checkmark" if ok else r"\times"
-    frames.append(tex_frame(rf"{sp.latex(lv)} = {sp.latex(rv)} \;{{{tick}}}",
-                            "Both sides are equal, so the answer is correct." if ok else "The sides differ, so this is not a solution."))
-    return frames
+    return check_board(lines, ok, f"Replace x with {fmt(v)} in the original equation.",
+                       "Both sides are equal, so the answer is correct." if ok else "The sides differ, so this is not a solution.")
 
 
 def solve_linear(eq: sp.Equality, x: sp.Symbol, problem: str) -> Solution:

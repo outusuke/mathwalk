@@ -120,6 +120,34 @@ def paren(latex: str, needed: bool = True) -> str:
     return rf"\left({latex}\right)" if needed else latex
 
 
+def move(s: str) -> str:
+    """LaTeX of `s` in the red of a board move."""
+    return _cls("bd-op", s)
+
+
+def result(s: str) -> str:
+    """LaTeX of `s` in the green of a board result."""
+    return _cls("bd-res", s)
+
+
+def board_frame(latex: str, caption: str, margin: str = "") -> dict:
+    f = {**tex_frame(latex, caption), "board": True}
+    if margin:
+        f["margin"] = margin
+    return f
+
+
+def check_board(lines, ok: bool, first: str, done: str, margin: str = "") -> list[dict]:
+    """Board for putting an answer back in: `lines` are (left, right) LaTeX pairs, the last one gets the tick."""
+    tick = result(r"\checkmark") if ok else move(r"\times")
+    out = []
+    for i, (l, r) in enumerate(lines):
+        last = i == len(lines) - 1
+        out.append(board_frame(rf"{l} = {r} \;{{{tick}}}" if last else f"{l} = {r}",
+                               done if last else first if not i else "Work out each side.", margin if not i else ""))
+    return out
+
+
 def balance_walk(before, left, right, op, k, after_l, after_r, explain, done, rel="=", rel_after=None,
                  green="", struck=None, calc=None, margin="") -> list[dict]:
     """Blackboard pages for 'do the same to both sides': the move in red under both sides, what cancels

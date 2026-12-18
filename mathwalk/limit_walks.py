@@ -6,7 +6,7 @@ from .errors import SOFT_ERRORS
 
 from .highlight import highlight
 from .walks import new, par
-from .walkthrough import tex_frame
+from .walkthrough import board_frame, result, strike, tex_frame
 
 L = sp.latex
 
@@ -49,16 +49,22 @@ def zero_zero_walk(num, den, x, a, bl, why):
             tex_frame(rf"\frac{{{L(nv)}}}{{{L(dv)}}}", "0/0 has no value. It tells us to simplify first, not that the limit fails.")]
 
 
-def cancel_walk(num, den, x, a, red, bl, why):
+def cancel_lines(num, den, x):
+    """num/den factored, then with the common factor crossed out in red; also returns that factor."""
     g = sp.gcd(sp.Poly(num, x), sp.Poly(den, x)).as_expr()
     q1, q2 = sp.cancel(num / g), sp.cancel(den / g)
-    G = r"\cancel{" + _w(sp.factor(g)) + "}"
+    G = strike(_w(sp.factor(g)))
     top = G if q1 == 1 else G + r"\cdot " + _w(sp.factor(q1))
     bot = G if q2 == 1 else G + r"\cdot " + _w(sp.factor(q2))
-    return [_intro(bl, why),
-            tex_frame(_frac(L(sp.factor(num)), L(sp.factor(den))), "Factor the top and the bottom."),
-            tex_frame(_frac(top, bot), f"Both contain the factor {L(sp.factor(g))}: cancel it. (This is allowed because we only look at x near {a}, not at {a} itself.)"),
-            tex_frame(rf"\lim_{{{L(x)}\to {L(a)}}} {new(L(red))}", "What is left. Now the limit is easy.")]
+    return _frac(L(sp.factor(num)), L(sp.factor(den))), _frac(top, bot), g
+
+
+def cancel_walk(num, den, x, a, red, bl, why):
+    factored, struck, g = cancel_lines(num, den, x)
+    return [board_frame(bl, why),
+            board_frame(factored, "Factor the top and the bottom."),
+            board_frame(struck, f"Both contain the factor {L(sp.factor(g))}: cancel it. (This is allowed because we only look at x near {a}, not at {a} itself.)"),
+            board_frame(rf"\lim_{{{L(x)}\to {L(a)}}} {result(L(red))}", "What is left. Now the limit is easy.")]
 
 
 def divide_walk(num, den, x, n, top, bot, bl, al, why):

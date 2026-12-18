@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sympy as sp
 
-from .walkthrough import tex_frame
+from .walkthrough import board_frame, check_board, move, result, strike, tex_frame
 
 L = sp.latex
 
@@ -105,28 +105,39 @@ def quad_check_walk(eq, roots, x) -> list:
         sub_l = L(eq.lhs, symbol_names={x: rf"\left({L(r)}\right)"})
         sub_r = L(eq.rhs, symbol_names={x: rf"\left({L(r)}\right)"})
         lv, rv = sp.simplify(sp.expand(eq.lhs.subs(x, r))), sp.simplify(sp.expand(eq.rhs.subs(x, r)))
-        out.append(tex_frame(f"{sub_l} = {sub_r}", f"Check x = {r}: put it in place of x in the original equation."))
-        out.append(tex_frame(rf"{L(lv)} = {L(rv)}\;{mark(sp.simplify(lv - rv) == 0)}",
-                             "Both sides are equal, so this solution is correct." if sp.simplify(lv - rv) == 0
-                             else "The sides differ, so this is not a solution."))
+        ok = sp.simplify(lv - rv) == 0
+        out += check_board([(sub_l, sub_r), (L(lv), L(rv))], ok, f"Check x = {r}: put it in place of x in the original equation.",
+                           "Both sides are equal, so this solution is correct." if ok else "The sides differ, so this is not a solution.",
+                           margin=f"x = {r}")
     return out
 
 
 # --------------------------------------------------------------------------- systems
+def _cross(expr, v) -> str:
+    """LaTeX of a sum with the terms that contain v crossed out in red."""
+    out = ""
+    for i, t in enumerate(expr.as_ordered_terms()):
+        neg = t.could_extract_minus_sign()
+        body = L(-t if neg else t)
+        body = strike(body) if t.has(v) else body
+        out += ("-" if neg else "") + body if i == 0 else (" - " if neg else " + ") + body
+    return out
+
+
 def sys_scale_walk(std, m1, m2, scaled, why) -> list:
-    mult = [rf"{new(L(m))}\left({L(e.lhs)}\right) = {new(L(m))}\left({L(e.rhs)}\right)" for m, e in zip((m1, m2), std)]
-    return [tex_frame(cases(std), why),
-            tex_frame(r"\begin{cases}" + r" \\ ".join(mult) + r"\end{cases}", "Multiply every term of each equation, on both sides."),
-            tex_frame(cases(scaled), "Expand the brackets.")]
+    mult = [rf"{move(L(m))}\cdot\left({L(e.lhs)}\right) = {move(L(m))}\cdot\left({L(e.rhs)}\right)" for m, e in zip((m1, m2), std)]
+    done = [result(f"{L(e.lhs)} = {L(e.rhs)}") for e in scaled]
+    return [board_frame(cases(std), why),
+            board_frame(r"\begin{cases}" + r" \\ ".join(mult) + r"\end{cases}", "Multiply every term of each equation, on both sides."),
+            board_frame(r"\begin{cases}" + r" \\ ".join(done) + r"\end{cases}", "Expand the brackets.")]
 
 
 def sys_add_walk(s1, s2, added, e_var) -> list:
-    row = lambda e, pre="": f"{pre}{L(e.lhs)} &=& {L(e.rhs)}"
-    top = [row(s1), row(s2, r"+\;")]
-    arr = lambda rows: r"\begin{array}{rcl}" + r" \\ ".join(rows) + r"\end{array}"
-    return [tex_frame(cases([s1, s2]), f"The {e_var}-terms are now opposites, so adding the equations will remove {e_var}."),
-            tex_frame(arr(top + [r"\hline " + new(L(added.lhs)) + " &=& " + new(L(added.rhs))]),
-                      f"Add the left sides and add the right sides. The {e_var}-terms cancel.")]
+    arr = lambda rows: r"\begin{array}{rl}" + r" \\ ".join(rows) + r"\end{array}"
+    top = [f"{_cross(s1.lhs, e_var)} & {{}}= {L(s1.rhs)}", rf"{move('+')}{_cross(s2.lhs, e_var)} & {{}}= {L(s2.rhs)}"]
+    return [board_frame(cases([s1, s2]), f"The {e_var}-terms are now opposites, so adding the equations will remove {e_var}."),
+            board_frame(arr(top + [r"\hline " + result(L(added.lhs)) + " & {}= " + result(L(added.rhs))]),
+                        f"Add the left sides and add the right sides. The {e_var}-terms cancel.")]
 
 
 def sys_sub_walk(v, expr, other, subd) -> list:
@@ -142,9 +153,9 @@ def sys_check_walk(std, sx, sy, x, y) -> list:
     for i, e in enumerate(std, 1):
         names = {x: rf"\left({L(sx)}\right)", y: rf"\left({L(sy)}\right)"}
         lv, rv = e.lhs.subs({x: sx, y: sy}), e.rhs.subs({x: sx, y: sy})
-        out.append(tex_frame(f"{L(e.lhs, symbol_names=names)} = {L(e.rhs, symbol_names=names)}",
-                             f"Equation {i}: put {x} = {sx} and {y} = {sy} in."))
-        out.append(tex_frame(rf"{L(lv)} = {L(rv)}\;{mark(sp.simplify(lv - rv) == 0)}", f"Equation {i} holds."))
+        out += check_board([(L(e.lhs, symbol_names=names), L(e.rhs, symbol_names=names)), (L(lv), L(rv))],
+                           sp.simplify(lv - rv) == 0, f"Equation {i}: put {x} = {sx} and {y} = {sy} in.", f"Equation {i} holds.",
+                           margin=f"equation {i}")
     return out
 
 

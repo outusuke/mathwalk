@@ -52,7 +52,8 @@ def divide_walk(cur, new, a, explain, rel="=", rel_after=None):
     if a.is_Integer and cur.rhs.is_Integer and abs(a) > 1 and cur.rhs % a == 0:
         margin = f"{fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}"
     return balance_walk(fmt_latex(cur), fmt_latex(cur.lhs), fmt_latex(cur.rhs), "/", k, fmt_latex(new.lhs), fmt_latex(new.rhs),
-                        explain, f"On the left {fmt(cur.lhs)} ÷ {fmt(a)} leaves {fmt(new.lhs)}; on the right {fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}.",
+                        explain, (f"On the left the {fmt(a)} cancels, leaving {fmt(new.lhs)}" if struck else f"On the left {fmt(cur.lhs)} ÷ {fmt(a)} leaves {fmt(new.lhs)}")
+                        + f"; on the right {fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}.",
                         rel, rel_after, struck=struck, calc=calc, margin=margin)
 
 

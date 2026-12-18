@@ -651,26 +651,15 @@ def test_exponential_method_picker_switches_steps(page):
     assert not page.errors and no_sideways_scroll(page)
 
 
-def test_balance_pages_show_red_move_and_red_cancel_line(page):
+def test_balance_board_shows_every_line_with_red_cancel_and_no_scrollbars(page):
+    page.set_viewport_size({"width": 1600, "height": 900})
     solve(page, "3x+3=12", show_all=True)
-    page.locator(".board button:has-text('Step through')").nth(1).click()
-    page.keyboard.press("ArrowRight")
-    page.keyboard.press("ArrowRight")
-    stroke = page.evaluate("getComputedStyle(document.querySelector('#vstage .bd-cancel svg line')).stroke")
-    assert stroke == page.evaluate("(()=>{const d=document.createElement('i');d.style.color=getComputedStyle(document.documentElement).getPropertyValue('--bad');"
-                                   "document.body.appendChild(d);return getComputedStyle(d).color})()")
-
-
-def test_balance_steps_are_a_stacked_board_with_replay(page):
-    solve(page, "3x+3=12", show_all=True)
-    assert page.locator(".board").count() == 2
     second = page.locator(".board").nth(1)
-    assert second.locator(".bline").count() == 4 and "9 ÷ 3 = 3" in second.locator(".bmargin").inner_text()
-    second.locator("button:has-text('Replay')").click()
-    assert second.locator(".bline.hide").count() == 4
-    for _ in range(60):
-        if not second.locator(".bline.hide").count():
-            break
-        time.sleep(0.1)
-    assert second.locator(".bline.hide").count() == 0
+    assert page.locator(".board").count() == 2 and second.locator(".bline").count() == 4
+    assert "9 ÷ 3 = 3" in second.locator(".bmargin").inner_text() and not second.locator("button").count()
+    stroke = page.evaluate("getComputedStyle(document.querySelector('.board .bd-cancel svg line')).stroke")
+    bad = page.evaluate("(()=>{const d=document.createElement('i');d.style.color=getComputedStyle(document.documentElement).getPropertyValue('--bad');"
+                        "document.body.appendChild(d);return getComputedStyle(d).color})()")
+    assert stroke == bad
+    assert page.evaluate("[...document.querySelectorAll('.bmath')].every(m => m.scrollHeight <= m.clientHeight + 1)")
     assert no_sideways_scroll(page)

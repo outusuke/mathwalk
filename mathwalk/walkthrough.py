@@ -121,10 +121,11 @@ def paren(latex: str, needed: bool = True) -> str:
 
 
 def balance_walk(before, left, right, op, k, after_l, after_r, explain, done, rel="=", rel_after=None,
-                 green="", struck=None, calc=None) -> list[dict]:
+                 green="", struck=None, calc=None, margin="") -> list[dict]:
     """Blackboard pages for 'do the same to both sides': the move in red under both sides, what cancels
     crossed out, then the new side(s) in green. `green` is "l", "r" or "lr". `struck` is the LaTeX of the
-    cancelling page, `calc` extra frames for a side calculation, `rel_after` a flipped inequality sign."""
+    cancelling page, `calc` extra frames for the pager only, `margin` a short side sum shown beside the board line,
+    `rel_after` a flipped inequality sign. The tex frames carry "board": True so the web page can stack them."""
     def both(r):
         if op in "+-":
             m = _cls("bd-op", rf"{op}\,{k}")
@@ -139,10 +140,13 @@ def balance_walk(before, left, right, op, k, after_l, after_r, explain, done, re
         frames.append(tex_frame(both(_cls("bd-op", rel_after)), "Dividing by a negative number flips the inequality sign."))
     if struck:
         frames.append(tex_frame(struck, "Cross out what cancels."))
-    frames += calc or []
+    if margin:
+        frames[-1]["margin"] = margin
     mark = lambda t, on: _cls("bd-res", t) if on else t
-    frames.append(tex_frame(rf"{mark(after_l, 'l' in green)} {rel_after or rel} {mark(after_r, 'r' in green)}", done))
-    return frames
+    last = tex_frame(rf"{mark(after_l, 'l' in green)} {rel_after or rel} {mark(after_r, 'r' in green)}", done)
+    for f in (*frames, last):
+        f["board"] = True
+    return [*frames, *(calc or []), last]
 
 
 class Board:

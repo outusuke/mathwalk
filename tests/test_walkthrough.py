@@ -156,3 +156,11 @@ def test_balance_pages_for_denominators_and_variable_terms():
     for q, rule in [("(x+1)/(x-2)=3", "clear_denominators"), ("5x-7=3x+9", "subtract_variable_term")]:
         st = next(st for st in solve(q).steps if st.rule == rule)
         assert "bd-op" in _latex(st)[1] and "bd-res" in _latex(st)[-1], q
+
+
+def test_balance_frames_are_flagged_for_the_board_and_carry_the_side_sum():
+    div = solve("3x+3=12").steps[1]
+    board = [f for f in div.walk if f.get("board")]
+    assert [f["latex"] for f in board][-1] == "x = 3" and all(f["kind"] == "tex" for f in board)
+    assert [f["margin"] for f in board if "margin" in f] == ["9 ÷ 3 = 3"]
+    assert any(f["kind"] == "grid" and not f.get("board") for f in div.walk)           # the pager keeps the long division

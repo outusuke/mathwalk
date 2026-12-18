@@ -53,6 +53,16 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:.9re
 .hl-old{background:color-mix(in srgb,var(--bad) 22%,transparent)}
 .hl-new{background:color-mix(in srgb,var(--ok) 22%,transparent)}
 .nohl .hl-old,.nohl .hl-new{background:none}
+.board{margin:10px 0;padding:10px 12px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:1.2rem}
+.bline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 14px;padding:8px 0 4px;transition:opacity .35s}
+.bline+.bline{border-top:1px dashed var(--line)}
+.bline.hide{opacity:0}
+.bmath{max-width:100%;overflow-x:auto}
+.bmargin{border:2px solid var(--warn);border-radius:99px;padding:0 .7em;font-size:.8rem;font-family:ui-monospace,Menlo,Consolas,monospace}
+.bnote{flex:0 0 100%;text-align:center;color:var(--muted);font-size:.78rem;line-height:1.3;font-family:system-ui,sans-serif}
+.brow{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.brow button{background:none;border:0;color:var(--accent);font-size:.85rem;padding:6px 4px}
+@media (prefers-reduced-motion:reduce){.bline{transition:none}}
 .bd-op{color:var(--bad)}.bd-res{color:var(--ok)}
 .bd-cancel svg line{stroke:var(--bad);stroke-width:.08em}
 .opt{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.85rem;margin:0 0 6px}
@@ -480,6 +490,21 @@ async function solve(varName){
   }catch(e){ if(e.name !== "AbortError") out.textContent = "Could not reach the server."; }
 }
 
+// balance steps: every line of the working stays on screen, like a page of a notebook
+function board(frames, open){
+  const b = document.createElement("div"); b.className = "board";
+  const rows = frames.filter(f => f.board && f.kind === "tex").map((f, i) => {
+    const r = document.createElement("div"), m = document.createElement("div");
+    r.className = "bline"; m.className = "bmath"; tex(m, f.latex); r.appendChild(m);
+    if(f.margin) r.appendChild(Object.assign(document.createElement("span"), {className:"bmargin", textContent:f.margin}));
+    if(i && f.caption) r.appendChild(Object.assign(document.createElement("div"), {className:"bnote", textContent:f.caption}));
+    b.appendChild(r); return r; });
+  const bar = document.createElement("div"); bar.className = "brow";
+  const rp = Object.assign(document.createElement("button"), {textContent:"▶ Replay"}), st = Object.assign(document.createElement("button"), {textContent:"Step through ▸"});
+  rp.onclick = () => { rows.forEach(r => r.classList.add("hide")); rows.forEach((r, i) => setTimeout(() => r.classList.remove("hide"), 700 * (i + 1))); };
+  st.onclick = open; bar.append(rp, st); b.appendChild(bar);
+  return b;
+}
 function render(all, pick){
   const out = $("out"); out.textContent = "";
   const ms = all.methods || [], cur = ms.find(m => m.key === pick) || ms.find(m => m.default);
@@ -502,8 +527,11 @@ function render(all, pick){
       const m1 = document.createElement("div"), m2 = document.createElement("div"); m1.className = m2.className = "math";
       const hl = window.katex && (s.before_hl || s.after_hl);   // marks need KaTeX; else plain LaTeX
       tex(m1, (hl && s.before_hl) || s.before_latex); tex(m2, "\\Rightarrow\\; " + ((hl && s.after_hl) || s.after_latex));
-      c.append(h, why, m1, m2);
-      if(s.walk && s.walk.length > 1){
+      const onBoard = (s.walk || []).some(f => f.board);
+      c.append(h, why);
+      if(onBoard) c.appendChild(board(s.walk, () => openViewer(s.title || s.explain, s.walk)));
+      else c.append(m1, m2);
+      if(!onBoard && s.walk && s.walk.length > 1){
         const hb = document.createElement("button"); hb.className = "how"; hb.textContent = "Show how ▸  (" + s.walk.length + " pages)";
         hb.onclick = () => openViewer(s.title || s.explain, s.walk); addPreview(c, s.title || s.explain, s.walk); c.appendChild(hb);
       }

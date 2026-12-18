@@ -43,14 +43,17 @@ def divide_walk(cur, new, a, explain, rel="=", rel_after=None):
     """Balance method for 'divide both sides by a'; also used for inequalities (rel_after is the flipped sign)."""
     k = sp.latex(a)
     struck = calc = None
+    margin = ""
     if cur.lhs == a * new.lhs and a.is_Integer and abs(a) != 1:
         struck = (rf"\dfrac{{{strike(k)}\,{sp.latex(new.lhs)}}}{{{strike(k)}}} {rel_after or rel} "
                   rf"\dfrac{{{sp.latex(cur.rhs)}}}{{{k}}}")
     if a.is_Integer and a > 1 and cur.rhs.is_Integer and cur.rhs > 0 and cur.rhs % a == 0:
-        calc = long_division(int(cur.rhs), int(a))["frames"][-1:]   # the finished sum, as a side note
+        calc = long_division(int(cur.rhs), int(a))["frames"][-1:]
+    if a.is_Integer and cur.rhs.is_Integer and abs(a) > 1 and cur.rhs % a == 0:
+        margin = f"{fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}"
     return balance_walk(fmt_latex(cur), fmt_latex(cur.lhs), fmt_latex(cur.rhs), "/", k, fmt_latex(new.lhs), fmt_latex(new.rhs),
                         explain, f"On the left {fmt(cur.lhs)} ÷ {fmt(a)} leaves {fmt(new.lhs)}; on the right {fmt(cur.rhs)} ÷ {fmt(a)} = {fmt(new.rhs)}.",
-                        rel, rel_after, struck=struck, calc=calc)
+                        rel, rel_after, struck=struck, calc=calc, margin=margin)
 
 
 def _check_walk(eq, x, v, ph, lv, rv):

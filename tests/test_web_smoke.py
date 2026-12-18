@@ -653,9 +653,24 @@ def test_exponential_method_picker_switches_steps(page):
 
 def test_balance_pages_show_red_move_and_red_cancel_line(page):
     solve(page, "3x+3=12", show_all=True)
-    page.locator(".step .how").nth(1).click()
+    page.locator(".board button:has-text('Step through')").nth(1).click()
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     stroke = page.evaluate("getComputedStyle(document.querySelector('#vstage .bd-cancel svg line')).stroke")
     assert stroke == page.evaluate("(()=>{const d=document.createElement('i');d.style.color=getComputedStyle(document.documentElement).getPropertyValue('--bad');"
                                    "document.body.appendChild(d);return getComputedStyle(d).color})()")
+
+
+def test_balance_steps_are_a_stacked_board_with_replay(page):
+    solve(page, "3x+3=12", show_all=True)
+    assert page.locator(".board").count() == 2
+    second = page.locator(".board").nth(1)
+    assert second.locator(".bline").count() == 4 and "9 ÷ 3 = 3" in second.locator(".bmargin").inner_text()
+    second.locator("button:has-text('Replay')").click()
+    assert second.locator(".bline.hide").count() == 4
+    for _ in range(60):
+        if not second.locator(".bline.hide").count():
+            break
+        time.sleep(0.1)
+    assert second.locator(".bline.hide").count() == 0
+    assert no_sideways_scroll(page)

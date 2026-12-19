@@ -7,6 +7,7 @@ from . import verify as V
 from .advanced import _check_step, _eq, _finish, _inner
 from .models import Solution, fmt, make_step, sub
 from .teach import exp_take_log_subs, solve_case_subs
+from .walks import common_base_walk, take_log_walk
 
 
 def _log_alt(sol, eq, x, problem, prefix, cur, pexp, rhs, b):
@@ -14,7 +15,8 @@ def _log_alt(sol, eq, x, problem, prefix, cur, pexp, rhs, b):
     alt.steps = list(prefix)
     new = _eq(pexp, sp.log(rhs) / sp.log(b))
     alt.steps.append(make_step("take_log", "Take the logarithm of both sides to bring the exponent down.", cur, new,
-                               V.equiv(cur, new, x, V.R), substeps=exp_take_log_subs(rhs, b, pexp, x)))
+                               V.equiv(cur, new, x, V.R), substeps=exp_take_log_subs(rhs, b, pexp, x),
+                               walk=take_log_walk(cur, b, pexp, rhs, new)))
     roots, subs = _inner(new, x)
     alt.steps.append(make_step("solve_exponent", "Solve for x.", new, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
                                V.roots_are(new, roots, x), substeps=subs or solve_case_subs(new, x, roots, subs)))
@@ -63,7 +65,8 @@ def _common_base_alt(sol, eq, x, problem, prefix, cur, pexp, rhs, b):
     same = _eq(m * pexp, k)
     alt.steps.append(make_step("same_base", "The bases are equal, so the exponents must be equal.", both, same,
                                V.equiv(both, same, x, V.R),
-                               substeps=[sub(f"{p}^A = {p}^B means A = B, because a power of {p} takes each value only once.")]))
+                               substeps=[sub(f"{p}^A = {p}^B means A = B, because a power of {p} takes each value only once.")],
+                               walk=common_base_walk(both, p, same)))
     roots, subs = _inner(same, x)
     alt.steps.append(make_step("solve_exponent", "Solve for x.", same, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
                                V.roots_are(same, roots, x), substeps=subs or solve_case_subs(same, x, roots, subs)))

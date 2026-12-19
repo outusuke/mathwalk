@@ -88,6 +88,50 @@ def standard_walk(lhs, rhs, std, rel="=") -> list:
                         "The right side cancels to 0, and the left side is expanded and combined.", rel=rel, green="l")
 
 
+def _both(cur, wrap, new, why, done, between=()) -> list:
+    out = [board_frame(f"{L(cur.lhs)} = {L(cur.rhs)}", why),
+           board_frame(f"{wrap(L(cur.lhs))} = {wrap(L(cur.rhs))}", "Do the same to both sides so the equation stays balanced.")]
+    return out + list(between) + [board_frame(f"{result(L(new.lhs))} = {result(L(new.rhs))}", done)]
+
+
+def square_walk(cur, new) -> list:
+    sq = move("2")
+    return _both(cur, lambda s: rf"\left({s}\right)^{{{sq}}}", new, "Square both sides to remove the square root.",
+                 "The square undoes the root on the left; the right side is multiplied out.")
+
+
+def _pow(b, e) -> str:
+    return rf"{L(b) if b.is_Integer else par(b)}^{{{e}}}"
+
+
+def take_log_walk(cur, b, pexp, rhs, new) -> list:
+    log = move(r"\log")
+    between = [] if b == sp.E else [board_frame(rf"{L(pexp)}\cdot\log {_p(b)} = \log {_p(rhs)}", "The exponent comes down in front of the log.")]
+    return _both(cur, lambda s: rf"{log}\left({s}\right)", new, "Take the logarithm of both sides to bring the exponent down.",
+                 "Divide by the log to get the exponent alone.", between)
+
+
+def same_base_walk(cur, b, pexp, n, new) -> list:
+    return [board_frame(f"{L(cur.lhs)} = {L(cur.rhs)}", f"Write {L(cur.rhs)} as a power of {L(b)}."),
+            board_frame(f"{L(cur.lhs)} = {result(_pow(b, L(n)))}", f"Write {L(cur.rhs)} as a power of {L(b)}."),
+            board_frame(f"{strike(L(b))}^{{{L(pexp)}}} = {strike(L(b))}^{{{L(n)}}}", "The bases are equal, so they cancel and the exponents are equal."),
+            board_frame(f"{result(L(new.lhs))} = {result(L(new.rhs))}", "Now solve for x.")]
+
+
+def common_base_walk(cur, p, new) -> list:
+    return [board_frame(f"{L(cur.lhs)} = {L(cur.rhs)}", "The bases are equal, so the exponents must be equal."),
+            board_frame(f"{strike(L(p))}^{{{L(cur.lhs.exp)}}} = {strike(L(p))}^{{{L(cur.rhs.exp)}}}", "Cancel the equal bases."),
+            board_frame(f"{result(L(new.lhs))} = {result(L(new.rhs))}", "The exponents are equal.")]
+
+
+def exponentiate_walk(arg, c, val) -> list:
+    e, gone = move("e"), strike(r"e^{\log}")
+    return [board_frame(rf"\log\left({arg}\right) = {c}", "Rewrite in exponential form."),
+            board_frame(rf"{e}^{{\log\left({arg}\right)}} = {e}^{{{c}}}", "Do the same to both sides so the equation stays balanced."),
+            board_frame(rf"{gone}\left({arg}\right) = e^{{{c}}}", "The e and the log undo each other on the left."),
+            board_frame(rf"{arg} = {result(val)}", "The argument equals e to the power c.")]
+
+
 def back_sub_walk(v, expr, u, uval, vval) -> list:
     put = L(expr, symbol_names={u: move(par(uval))})
     return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),

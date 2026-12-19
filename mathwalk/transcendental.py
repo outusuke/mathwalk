@@ -7,6 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
+from .walks import exponentiate_walk
 from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
 from . import trig_walks as TW
@@ -367,7 +368,8 @@ def solve_log(eq, x, problem):
     sol.steps.append(make_step(
         "exponentiate", "Rewrite in exponential form: log(A) = c means A = e^c.", merged,
         expo, bool(exp_val.is_positive) and sp.simplify(sp.log(exp_val) - rhs_val) == 0,
-        substeps=[sub("The natural log is base e, so log(A) = c  ⇔  A = e^c.", r"\ln A=c \iff A=e^{c}")]))
+        substeps=[sub("The natural log is base e, so log(A) = c  ⇔  A = e^c.", r"\ln A=c \iff A=e^{c}")],
+        walk=exponentiate_walk(fmt_latex(merged_arg), fmt_latex(rhs_val), fmt_latex(exp_val))))
     # clear fractions / expand
     lhs_new = sp.together(sp.Mul(*[sp.Pow(a, c) for c, a in terms]))
     num, den = sp.fraction(lhs_new)

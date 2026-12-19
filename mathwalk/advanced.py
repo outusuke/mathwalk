@@ -7,7 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import isolate_walk, solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
-from .walks import quad_check_walk
+from .walks import quad_check_walk, same_base_walk, square_walk, take_log_walk
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
@@ -151,7 +151,7 @@ def _solve_two_radicals(eq, x, problem, rads):
     rhs1 = sp.expand(iso.rhs ** 2)
     sq1 = _eq(sp.expand(r1.base), rhs1)
     sol.steps.append(make_step(
-        "square_both_sides", "Square both sides. One square root disappears.", iso, sq1, V.implies(iso, sq1, x, V.R),
+        "square_both_sides", "Square both sides. One square root disappears.", iso, sq1, V.implies(iso, sq1, x, V.R), walk=square_walk(iso, sq1),
         substeps=[sub("Squaring undoes a square root: (√A)² = A.", r"\left(\sqrt{A}\right)^2 = A"),
                   sub(f"Left side: ({fmt(r1)})² = {fmt(r1.base)}.", rf"\left({sp.latex(r1)}\right)^2 = {sp.latex(r1.base)}"),
                   sub("Right side is a bracket with TWO parts, so squaring it makes a middle term: (a + b)² = a² + 2ab + b². "
@@ -180,7 +180,7 @@ def _solve_two_radicals(eq, x, problem, rads):
         rhs2 = sp.expand(iso2.rhs ** 2)
         sq2 = _eq(lhs2, rhs2)
         sol.steps.append(make_step(
-            "square_both_sides", "Square both sides again to remove the last square root.", iso2, sq2, V.implies(iso2, sq2, x, V.R),
+            "square_both_sides", "Square both sides again to remove the last square root.", iso2, sq2, V.implies(iso2, sq2, x, V.R), walk=square_walk(iso2, sq2),
             substeps=[sub(f"Square the WHOLE of each side. Left: ({fmt(iso2.lhs)})² = {fmt(lhs2)}. Right: ({fmt(iso2.rhs)})² = {fmt(rhs2)}.",
                           rf"\left({sp.latex(iso2.lhs)}\right)^2 = \left({sp.latex(iso2.rhs)}\right)^2"),
                       sub("There are no square roots left, so this is an ordinary equation.", fmt_latex(sq2)),
@@ -217,7 +217,7 @@ def solve_radical(eq, x, problem):
                                                  "(opposite operation on both sides).", fmt_latex(iso))]))
     sq = _eq(sp.expand(rad.base), sp.expand(iso.rhs ** 2))
     sol.steps.append(make_step(
-        "square_both_sides", "Square both sides to remove the square root.", iso, sq, V.implies(iso, sq, x, V.R),
+        "square_both_sides", "Square both sides to remove the square root.", iso, sq, V.implies(iso, sq, x, V.R), walk=square_walk(iso, sq),
         substeps=[sub("Squaring undoes a square root: (√A)² = A. Square the WHOLE of each side.", r"\left(\sqrt{A}\right)^2 = A"),
                   sub(f"Left side: ({fmt(rad)})² = {fmt(sp.expand(rad.base))}.",
                       rf"\left({sp.latex(rad)}\right)^2 = {sp.latex(sp.expand(rad.base))}"),
@@ -338,11 +338,13 @@ def solve_exponential(eq, x, problem):
     if n.is_Rational:
         new = _eq(pexp, n)
         sol.steps.append(make_step("same_base", f"Write {fmt(rhs)} as a power of {fmt(b)}, then set the exponents equal.",
-                                   cur, new, V.equiv(cur, new, x, V.R), substeps=exp_same_base_subs(rhs, b, n, pexp, x)))
+                                   cur, new, V.equiv(cur, new, x, V.R), substeps=exp_same_base_subs(rhs, b, n, pexp, x),
+                                   walk=same_base_walk(cur, b, pexp, n, new)))
     else:
         new = _eq(pexp, sp.log(rhs) / sp.log(b))
         sol.steps.append(make_step("take_log", f"Take the logarithm of both sides to bring the exponent down.",
-                                   cur, new, V.equiv(cur, new, x, V.R), substeps=exp_take_log_subs(rhs, b, pexp, x)))
+                                   cur, new, V.equiv(cur, new, x, V.R), substeps=exp_take_log_subs(rhs, b, pexp, x),
+                                   walk=take_log_walk(cur, b, pexp, rhs, new)))
     roots, subs = _inner(new, x)
     sol.steps.append(make_step("solve_exponent", "Solve for x.", new, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
                                V.roots_are(new, roots, x), substeps=subs or solve_case_subs(new, x, roots, subs) or

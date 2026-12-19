@@ -7,7 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import isolate_walk, solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
-from .walks import quad_check_walk, roots_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
+from .walks import forbidden_walk, keep_walk, quad_check_walk, roots_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
@@ -101,7 +101,8 @@ def solve_rational(eq, x, problem):
             V.same_set(sp.Union(*[sp.solveset(d, x, V.CX) for d in dens]), sp.FiniteSet(*bad)),
             substeps=[sub("You can never divide by 0, so any x that makes a denominator 0 is forbidden.",),
                       sub(f"Set the denominator {fmt(lcd)} = 0 and solve to find the forbidden values.", rf"{sp.latex(lcd)} = 0"),
-                      sub("Forbidden: " + ", ".join(f"{x} = {fmt(b)}" for b in bad) + ". Remember them for the end.")]))
+                      sub("Forbidden: " + ", ".join(f"{x} = {fmt(b)}" for b in bad) + ". Remember them for the end.")],
+            walk=forbidden_walk(x, dens, bad)))
     new = _eq(sp.expand(sp.cancel(eq.lhs * lcd)), sp.expand(sp.cancel(eq.rhs * lcd)))
     said, bal = balance(eq, new, "*", lcd)
     ex = f"{said} to clear the fractions."
@@ -131,7 +132,8 @@ def solve_rational(eq, x, problem):
                      + [sub(f"Test {x} = {fmt(r)}: the denominator {fmt(d)} becomes {fmt(sp.simplify(d.subs(x, r)))}"
                             + (" = 0, so we cannot divide. Reject it." if sp.simplify(d.subs(x, r)) == 0 else ", which is fine."),
                             rf"{sp.latex(d, symbol_names={x: chr(92) + 'left(' + sp.latex(r) + chr(92) + 'right)'})} = {sp.latex(sp.simplify(d.subs(x, r)))}")
-                        for r in roots for d in dens if d.has(x) and (sp.simplify(d.subs(x, r)) == 0 or len(dens) == 1)]))
+                        for r in roots for d in dens if d.has(x) and (sp.simplify(d.subs(x, r)) == 0 or len(dens) == 1)],
+            walk=keep_walk(x, roots, good, "A root that makes a denominator 0 is crossed out.")))
     _check_step(sol, eq, x, good)
     return _finish(sol, eq, x, good)
 

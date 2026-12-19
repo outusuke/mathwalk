@@ -7,7 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
-from .walks import approx_check_walk, exponentiate_walk
+from .walks import approx_check_walk, domain_walk, exponentiate_walk, keep_walk
 from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
 from . import trig_walks as TW
@@ -325,7 +325,8 @@ def solve_log(eq, x, problem):
                                                            for l_ in (eq.lhs.atoms(sp.log) | eq.rhs.atoms(sp.log))
                                                            if l_.has(x)])),
         substeps=[sub(f"{fmt(a)} > 0  gives  {set_ineq_text(sp.solveset(a > 0, x, R), x)}") for a in args]
-        + ([sub(f"Both must hold, so: {dom_txt}")] if len(args) > 1 else [])))
+        + ([sub(f"Both must hold, so: {dom_txt}")] if len(args) > 1 else []),
+        walk=domain_walk(x, args, [sp.latex(sp.solveset(a > 0, x, R)) for a in args], sp.latex(dom))))
     prodv = sp.simplify(sp.Mul(*[sp.Pow(a, c) for c, a in terms]))
     if not prodv.has(x):
         holds = sp.simplify(prodv - sp.exp(sp.nsimplify(-const))) == 0
@@ -409,7 +410,8 @@ def solve_log(eq, x, problem):
             "   or   ".join(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}" for r in cands),
             "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "no valid solutions",
             all((r in good) == (dom.contains(r) == sp.true) for r in cands),
-            substeps=[sub(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)} is outside the domain, so it is extraneous.") for r in bad]))
+            substeps=[sub(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)} is outside the domain, so it is extraneous.") for r in bad],
+            walk=keep_walk(x, cands, good, f"Inside the domain: {dom_txt}.")))
     # numeric check in the original
     chk, agree, exact = [], True, True
     for r in good:

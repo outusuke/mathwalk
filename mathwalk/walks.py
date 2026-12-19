@@ -488,3 +488,31 @@ def i_squared_walk(before_tex, top, bottom, after_tex):
     return [board_frame(before_tex, "Start from this."),
             board_frame(shown, "Every i² is −1, every i³ is −i."),
             board_frame(result(after_tex), "Collect the parts.")]
+
+
+def _stack(lines):
+    return r"\begin{gathered}" + r" \\ ".join(lines) + r"\end{gathered}"
+
+
+def forbidden_walk(x, dens, bad):
+    """Each denominator set to 0 (red), then the forbidden values (green)."""
+    zero = [rf"{L(d)} = {move('0')}" for d in dict.fromkeys(dens)]
+    return [board_frame(_stack(zero), "A denominator can't be 0."),
+            board_frame(result(_stack([rf"{L(x)} \neq {L(b)}" for b in bad])), "Remember these for the end.")]
+
+
+def domain_walk(x, args, parts, dom_tex):
+    """Each logarithm argument > 0 (red) with the x it allows (green), then where all of them hold."""
+    rows = [rf"{L(a)} > {move('0')} \;\Rightarrow\; {result(p)}" for a, p in zip(args, parts)]
+    frames = [board_frame(_stack(rows), "Every argument must be positive.")]
+    if len(args) > 1:
+        frames.append(board_frame(result(dom_tex), "All of them must hold."))
+    return frames
+
+
+def keep_walk(x, cands, good, why):
+    """Every candidate, the rejected ones crossed out in red and the kept ones green."""
+    def line(r):   # a long exact root would not fit a phone, so show its size instead
+        return rf"{L(x)} = {L(r)}" if len(L(r)) < 18 else rf"{L(x)} \approx {L(sp.N(r, 4))}"
+    rows = [result(line(r)) if r in good else strike(line(r)) + r"\;" for r in cands]
+    return [board_frame(_stack(rows), why)]

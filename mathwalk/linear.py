@@ -59,7 +59,10 @@ def divide_walk(cur, new, a, explain, rel="=", rel_after=None):
 
 def isolate_walk(cur, x, explain):
     """Board for a*x + b = c: move b across, then divide by a. Empty when cur has another shape."""
-    p = sp.Poly(cur.lhs, x)
+    try:
+        p = sp.Poly(cur.lhs, x)
+    except sp.PolynomialError:
+        return []
     if p.degree() != 1 or cur.rhs.has(x) or not all(c.is_number for c in p.all_coeffs()):
         return []
     a, b = p.all_coeffs()

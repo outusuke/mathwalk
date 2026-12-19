@@ -46,7 +46,7 @@ def test_cancel_and_division_pages():
     st = next(s for s in solve("lim x->2 (x^2-4)/(x-2)").steps if s.rule == "factor_and_cancel")
     assert any(r"\cancel" in f["latex"] for f in st.walk)
     st = next(s for s in solve("lim x->oo (3x^2+1)/(x^2-5)").steps if s.rule == "limit_of_reciprocal_powers")
-    assert any(r"\to 0" in f["latex"] for f in st.walk) and any(r"3 + \htmlClass{hl-new}{0}" in f["latex"] for f in st.walk)
+    assert any(r"\to 0" in f["latex"] for f in st.walk) and any(r"3 + \htmlClass{bd-res}{0}" in f["latex"] for f in st.walk)
 
 
 def test_lhopital_title_and_pages():

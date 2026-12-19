@@ -4,7 +4,7 @@ import sympy as sp
 from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub
-from .linear import solve_linear
+from .linear import isolate_walk, solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
 from .walks import quad_check_walk
@@ -382,7 +382,8 @@ def _solve_abs_equal(eq, x, problem):
         r, subs = _inner(e, x)
         roots += r
         sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
-                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
+                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs),
+                                   walk=isolate_walk(e, x, "Solve this case.")))
     roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: (sp.re(sp.N(r)), sp.im(sp.N(r)))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots)
@@ -422,7 +423,8 @@ def solve_abs(eq, x, problem):
         r, subs = _inner(e, x)
         roots += r
         sol.steps.append(make_step("solve_case", "Solve this case.", e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
-                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
+                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs),
+                                   walk=isolate_walk(e, x, "Solve this case.")))
     roots = _keep_real(sol, x, sorted(set(roots), key=lambda r: (sp.re(sp.N(r)), sp.im(sp.N(r)))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots)
@@ -460,7 +462,8 @@ def solve_polynomial(eq, x, problem):
             why = "This factor does not split further. Its roots have an exact closed form."
         roots += r
         sol.steps.append(make_step("solve_case", why, e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
-                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs)))
+                                   V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs),
+                                   walk=isolate_walk(e, x, why)))
     roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
     _check_step(sol, eq, x, roots)
     sol = _finish(sol, eq, x, roots, how="complex")

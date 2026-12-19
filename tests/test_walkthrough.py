@@ -191,3 +191,15 @@ def test_root_check_factor_solving_and_system_solving_are_boards():
     for q in ("2x+3y=7, 3x-2y=4", "x+y=5, x-y=1"):
         w = [f for f in walk(q, "solve_one_variable") if f["kind"] == "tex"]
         assert all(f["board"] for f in w) and any("bd-cancel" in f["latex"] for f in w), q
+
+
+def test_limit_infinity_steps_and_abs_cases_are_boards():
+    def walks(q, rule):
+        return [st.walk for st in solve(q).steps if st.rule == rule]
+    div = walks("lim x->oo (3x^2+1)/(x^2-5)", "divide_by_highest_power")[0]
+    assert all(f["board"] for f in div) and "bd-op" in div[1]["latex"] and "bd-res" in div[-1]["latex"]
+    rec = walks("lim x->oo (3x^2+1)/(x^2-5)", "limit_of_reciprocal_powers")[0]
+    assert all(f["board"] for f in rec) and "bd-res" in rec[2]["latex"]
+    cases = walks("|x-2|=5", "solve_case")
+    assert len(cases) == 2 and all(f["board"] for w in cases for f in w if f["kind"] == "tex")
+    assert not any(f.get("board") for f in walks("|2x+1|=|x-4|", "solve_case")[0])      # both sides have x: pager

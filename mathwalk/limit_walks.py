@@ -6,7 +6,7 @@ from .errors import SOFT_ERRORS
 
 from .highlight import highlight
 from .walks import new, par
-from .walkthrough import board_frame, result, strike, tex_frame
+from .walkthrough import board_frame, move, result, strike, tex_frame
 
 L = sp.latex
 
@@ -70,10 +70,10 @@ def cancel_walk(num, den, x, a, red, bl, why):
 def divide_walk(num, den, x, n, top, bot, bl, al, why):
     terms = lambda e: _sum([_frac(L(t), f"{L(x)}^{{{n}}}") for t in sp.Add.make_args(sp.expand(e))])
     xn = f"{L(x)}^{{{n}}}"
-    return [_intro(bl, why),
-            tex_frame(_frac(_frac(L(num), new(xn)), _frac(L(den), new(xn))), f"Divide the top and the bottom by {x}^{n}."),
-            tex_frame(_frac(terms(num), terms(den)), "Divide every term separately."),
-            tex_frame(_outro_latex(top, bot), "Simplify each term.")]
+    return [board_frame(bl, why),
+            board_frame(_frac(_frac(L(num), move(xn)), _frac(L(den), move(xn))), f"Divide the top and the bottom by {x}^{n}."),
+            board_frame(_frac(terms(num), terms(den)), "Divide every term separately."),
+            board_frame(result(_outro_latex(top, bot)), "Simplify each term.")]
 
 
 def _outro_latex(top, bot):
@@ -82,13 +82,13 @@ def _outro_latex(top, bot):
 
 def reciprocal_walk(top, bot, x, val, bl, al):
     small = [t for e in (top, bot) for t in sp.Add.make_args(e) if t.has(x)]
-    zeroed = lambda e: _sum([new("0") if t.has(x) else L(t) for t in sp.Add.make_args(e)])
-    fr = [_intro(bl, "Now let x grow without bound.")]
+    zeroed = lambda e: _sum([result("0") if t.has(x) else L(t) for t in sp.Add.make_args(e)])
+    fr = [board_frame(bl, "Now let x grow without bound.")]
     if small:
-        fr.append(tex_frame(r",\;".join(rf"{L(t)} \to 0" for t in dict.fromkeys(small)),
-                            f"As {x} gets huge, each term with {x} in the bottom gets closer and closer to 0."))
-    fr.append(tex_frame(_frac(zeroed(top), zeroed(bot)), "Replace those terms by 0."))
-    fr.append(tex_frame(rf"{L(val)}", "Only the numbers are left."))
+        fr.append(board_frame(r",\;".join(rf"{L(t)} \to 0" for t in dict.fromkeys(small)),
+                              f"As {x} gets huge, each term with {x} in the bottom gets closer and closer to 0."))
+    fr.append(board_frame(_frac(zeroed(top), zeroed(bot)), "Replace those terms by 0."))
+    fr.append(board_frame(result(rf"{L(val)}"), "Only the numbers are left."))
     return fr
 
 

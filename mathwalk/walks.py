@@ -80,23 +80,100 @@ def quad_factor_walk(a, b, c, x, std, factored) -> list:
 def quad_disc_walk(a, b, c, D) -> list:
     meaning = ("D > 0: two different real solutions." if D > 0 else
                "D = 0: one repeated real solution." if D == 0 else "D < 0: no real solutions (the solutions are complex).")
-    return [tex_frame(r"D = b^2 - 4ac", "The discriminant D tells us what kind of solutions to expect."),
-            tex_frame(rf"D = {new(par(b))}^2 - 4\cdot{new(par(a))}\cdot{new(par(c))}", "Substitute a, b and c."),
-            tex_frame(rf"D = {L(D)}", meaning)]
+    return [board_frame(r"D = b^2 - 4ac", "The discriminant D tells us what kind of solutions to expect."),
+            board_frame(rf"D = {move(par(b))}^2 - 4\cdot{move(par(a))}\cdot{move(par(c))}", "Put b, a and c in place of the letters."),
+            board_frame(rf"D = {L(b**2)} - {par(4*a*c)}", "Square b and multiply out 4ac."),
+            board_frame(rf"D = {result(L(D))}", meaning)]
 
 
 def quad_formula_walk(a, b, c, D) -> list:
-    return [tex_frame(r"x = \frac{-b \pm \sqrt{D}}{2a}", "The quadratic formula, where D = b² − 4ac."),
-            tex_frame(rf"x = \frac{{-{new(par(b))} \pm \sqrt{{{new(L(D))}}}}}{{2\cdot{new(par(a))}}}",
-                      "Substitute b, a and the discriminant D we just found.")]
+    put = lambda g: rf"x = \dfrac{{-{g(par(b))} \pm \sqrt{{{g(L(D))}}}}}{{2\cdot{g(par(a))}}}"
+    return [board_frame(r"x = \dfrac{-b \pm \sqrt{D}}{2a}", "The quadratic formula, where D = b² − 4ac."),
+            board_frame(put(move), "Put b, D and a in place of the letters."),
+            board_frame(put(result), "Every letter now has its number.")]
+
+
+def _or(parts) -> str:
+    """Solutions one under the other, so a phone never has to scroll sideways."""
+    return r"\begin{gathered}" + r" \\ \text{or} \\ ".join(parts) + r"\end{gathered}" if len(parts) > 1 else parts[0]
+
+
+def _sum(n0, s, op, g=str) -> str:
+    sign = {"pm": r"\pm", "-": "-", "+": "+"}[op]
+    if n0 == 0:
+        return {"pm": rf"\pm {g(L(s))}", "-": rf"-{g(L(s))}", "+": g(L(s))}[op]
+    return rf"{g(L(n0))} {sign} {g(L(s))}"
+
+
+def _roots_walk(start, n0, s, den, roots) -> list:
+    over = lambda top, d, g=str: top if den is None or d == 1 else rf"\dfrac{{{top}}}{{{g(L(d))}}}"
+    out = [board_frame(start, "Start from the formula with the numbers in it."),
+           board_frame(rf"x = {over(_sum(n0, s, 'pm', result), den, result)}",
+                       "Work out each piece: the sign, the square root and the denominator.")]
+    k = 1
+    if den is not None and s != 0 and n0.is_Integer and den.is_Integer and s.as_coeff_Mul()[0].is_Integer:
+        k = int(sp.igcd(int(n0), int(s.as_coeff_Mul()[0]), abs(int(den))))
+    if k > 1:
+        n0, s, d1 = n0 / k, s / k, den / k
+        bottom = strike(k) if d1 == 1 else rf"{strike(k)}\cdot {par(d1) if d1 < 0 else L(d1)}"
+        out.append(board_frame(rf"x = \dfrac{{{strike(k)}\left({_sum(n0, s, 'pm')}\right)}}{{{bottom}}}",
+                               f"The top and the bottom are both multiples of {k}: cancel the {k}."))
+        den = d1
+        out.append(board_frame(rf"x = {result(over(_sum(n0, s, 'pm'), den))}", "What is left."))
+    joined = lambda g: _or([f"x = {g(L(r))}" for r in roots])
+    if len(roots) == 2:
+        split = _or([f"x = {over(_sum(n0, s, op), den)}" for op in "-+"])
+        if split != joined(str):
+            out.append(board_frame(split, "The ± gives two solutions: one with − and one with +."))
+    out.append(board_frame(joined(result), "Simplify each solution."))
+    return out
 
 
 def quad_roots_walk(a, b, D, roots) -> list:
-    s = sp.sqrt(D)
-    tail = [tex_frame(rf"x = \frac{{-{par(b)} - {L(s)}}}{{2\cdot{par(a)}}}\quad\text{{or}}\quad x = \frac{{-{par(b)} + {L(s)}}}{{2\cdot{par(a)}}}",
-                      "The ± gives two solutions: one with − and one with +."),
-            tex_frame(r"\quad\text{or}\quad ".join(f"x = {L(r)}" for r in roots), "Simplify each solution.")]
-    return [tex_frame(rf"\sqrt{{{L(D)}}} = {new(L(s))}", f"Take the square root of D = {D}.")] + tail
+    return _roots_walk(rf"x = \dfrac{{-{par(b)} \pm \sqrt{{{L(D)}}}}}{{2\cdot{par(a)}}}", -b, sp.sqrt(D), 2 * a, roots)
+
+
+def _p(v) -> str:
+    return par(v) if v < 0 else L(v)
+
+
+def pq_formula_walk(p, q) -> list:
+    put = lambda g: rf"x = -\frac{{{g(_p(p))}}}{{2}} \pm \sqrt{{\left(\frac{{{g(_p(p))}}}{{2}}\right)^2 - {g(_p(q))}}}"
+    return [board_frame(r"x = -\frac{p}{2} \pm \sqrt{\left(\frac{p}{2}\right)^2 - q}", "The PQ formula."),
+            board_frame(put(move), "Put p and q in place of the letters."),
+            board_frame(put(result), "Every letter now has its number.")]
+
+
+def pq_radicand_walk(p, q, half, rad) -> list:
+    root = lambda inner: rf"x = -{_p(half)} \pm \sqrt{{{inner}}}"
+    return [board_frame(rf"x = -\frac{{{_p(p)}}}{{2}} \pm \sqrt{{\left(\frac{{{_p(p)}}}{{2}}\right)^2 - {_p(q)}}}",
+                        "The PQ formula with p and q put in."),
+            board_frame(rf"x = -{result(_p(half))} \pm \sqrt{{{result(L(half**2))} - {_p(q)}}}", "Work out p/2 and square it."),
+            board_frame(root(result(L(rad))), "Subtract q: this is the number under the root.")]
+
+
+def pq_roots_walk(half, rad, roots) -> list:
+    return _roots_walk(rf"x = -{_p(half)} \pm \sqrt{{{L(rad)}}}", -half, sp.sqrt(rad), None, roots)
+
+
+def sq_perfect_walk(lhs, rhs_tex, base, rhs) -> list:
+    sq = rf"\left({L(base)}\right)^2"
+    out = [board_frame(f"{L(lhs)} = {rhs_tex}", "The left side has the shape of a square."),
+           board_frame(f"{result(sq)} = {rhs_tex}", f"The left side is the square of ({fmt(base)}).")]
+    if rhs_tex != L(rhs):
+        out.append(board_frame(f"{sq} = {result(L(rhs))}", "Work out the right side."))
+    return out
+
+
+def sq_root_walk(base, rhs, eqs) -> list:
+    sq, pm = rf"\left({L(base)}\right)^2", r"\pm" if rhs != 0 else ""
+    root_l, root_r = move(rf"\sqrt{{{sq}}}"), move(rf"\sqrt{{{L(rhs)}}}")
+    out = [board_frame(f"{sq} = {L(rhs)}", "Take the square root of both sides."),
+           board_frame(f"{root_l} = {pm}{root_r}", "Take the square root of both sides" + (", and keep both signs on the right." if pm else ".")),
+           board_frame(rf"{result(L(base))} = {pm}\sqrt{{{L(rhs)}}}", "On the left the root and the square cancel out.")]
+    if pm:
+        out.append(board_frame(_or([result(sp.latex(e)) for e in eqs]), "Work out the root and split the ±."))
+    return out
 
 
 def quad_check_walk(eq, roots, x) -> list:

@@ -12,7 +12,7 @@ from .linear import isolate_walk
 from .models import Solution, Step, make_step, fmt, fmt_latex, sub
 from .verify import solution_set, same_set
 from . import walks
-from .walkthrough import board_frame
+from .walkthrough import balance_walk, board_frame
 
 
 def _eq(l, r):
@@ -215,8 +215,12 @@ def _monic(run, a, b, c, std):
     x = run.x
     p, q = sp.simplify(b / a), sp.simplify(c / a)
     if a != 1:
+        cur, new = run.cur, _eq(x**2 + p*x + q, sp.S.Zero)
+        walk = balance_walk(fmt_latex(cur), sp.latex(cur.lhs), sp.latex(cur.rhs), "/", sp.latex(a), fmt_latex(new.lhs), fmt_latex(new.rhs),
+                            f"Divide both sides by {fmt(a)} so that x² has coefficient 1.",
+                            "Every term of the left side is divided by the number; the right side stays 0.", green="l")
         run.push("divide_both_sides", f"Divide both sides by {fmt(a)} so that x² has coefficient 1.",
-                 _eq(x**2 + p*x + q, sp.S.Zero),
+                 new, walk=walk,
                  substeps=[sub(f"p = b/a = {fmt(b)}/{fmt(a)} = {fmt(p)},  q = c/a = {fmt(c)}/{fmt(a)} = {fmt(q)}.")],
                  ok=sp.expand(a * (x**2 + p*x + q) - std) == 0)
     return p, q
@@ -237,7 +241,8 @@ def _by_pq(run, a, b, c, std):
              show=(f"{x} = −{pe} ± √(({pe})² − {w(q)})",
                    rf"x = -\frac{{{par(p)}}}{{2}} \pm \sqrt{{\left(\frac{{{par(p)}}}{{2}}\right)^{{2}} - {par(q)}}}"),
              substeps=[sub("PQ formula: x = −p/2 ± √((p/2)² − q).", r"x = -\frac{p}{2} \pm \sqrt{\left(\frac{p}{2}\right)^2 - q}"),
-                       sub(f"Read off p = {fmt(p)} and q = {fmt(q)} from the coefficients of x and the constant.")])
+                       sub(f"Read off p = {fmt(p)} and q = {fmt(q)} from the coefficients of x and the constant.")],
+             walk=walks.pq_formula_walk(p, q))
     note = ("The number under the root is negative, so there are no real solutions; the solutions are complex." if rad < 0 else
             "The number under the root is 0, so there is one repeated solution." if rad == 0 else
             "The number under the root is positive, so there are two real solutions.")
@@ -246,11 +251,13 @@ def _by_pq(run, a, b, c, std):
              ok=sp.simplify(rad - ((p / 2)**2 - q)) == 0 and same_set(run.expected, sp.FiniteSet(*f_roots)),
              show=(f"{x} = −{w(half)} ± √({fmt(rad)})", rf"x = -{par(half)} \pm \sqrt{{{sp.latex(rad)}}}"),
              substeps=[sub(f"p/2 = {fmt(half)}"),
-                       sub(f"(p/2)² − q = ({fmt(half)})² − ({fmt(q)}) = {fmt(rad)}")])
+                       sub(f"(p/2)² − q = ({fmt(half)})² − ({fmt(q)}) = {fmt(rad)}")],
+             walk=walks.pq_radicand_walk(p, q, half, rad))
     roots = _sorted_roots(f_roots)
     new = [_eq(x, rt) for rt in roots]
     run.push("simplify_roots", "Simplify to get both solutions.", new,
-             substeps=[sub(f"√({fmt(rad)}) = {fmt(sp.sqrt(rad))}; then take − and + to get the two roots.")])
+             substeps=[sub(f"√({fmt(rad)}) = {fmt(sp.sqrt(rad))}; then take − and + to get the two roots.")],
+             walk=walks.pq_roots_walk(half, rad, roots))
     run.answer(roots)
     return roots
 
@@ -262,22 +269,31 @@ def _by_square(run, a, b, c, std):
     rhs = sp.simplify(half**2 - q)
     base = x + half
     if q != 0:
-        run.push("move_constant", (f"Move the constant term to the right side: add {fmt(-q)} to both sides." if q < 0 else
-                                   f"Move the constant term to the right side: subtract {fmt(q)} from both sides."),
-                 _eq(x**2 + p*x, -q))
+        why = (f"Move the constant term to the right side: add {fmt(-q)} to both sides." if q < 0 else
+               f"Move the constant term to the right side: subtract {fmt(q)} from both sides.")
+        cur = run.cur
+        run.push("move_constant", why, _eq(x**2 + p*x, -q),
+                 walk=balance_walk(sp.latex(cur), sp.latex(cur.lhs), sp.latex(cur.rhs), "+" if q < 0 else "-", sp.latex(abs(q)),
+                                   sp.latex(x**2 + p*x), sp.latex(-q), why, "The constant cancels on the left and moves to the right.",
+                                   green="r"))
     if p != 0:
         lhs = x**2 + p*x + half**2
         rhs_txt = fmt(half**2) if q == 0 else f"{fmt(-q)} + {fmt(half**2)}"
         rhs_tex = sp.latex(half**2) if q == 0 else f"{sp.latex(-q)} + {sp.latex(half**2)}"
-        run.push("complete_square", f"Add (p/2)² = ({fmt(half)})² = {fmt(half**2)} to both sides to complete the square.",
+        why = f"Add (p/2)² = ({fmt(half)})² = {fmt(half**2)} to both sides to complete the square."
+        cur = run.cur
+        run.push("complete_square", why,
                  _eq(lhs, -q + half**2),
+                 walk=balance_walk(sp.latex(cur), sp.latex(cur.lhs), sp.latex(cur.rhs), "+", sp.latex(half**2),
+                                   sp.latex(lhs), rhs_tex, why, "The same number is now on both sides.", green="lr"),
                  show=(f"{fmt(lhs)} = {rhs_txt}", f"{sp.latex(lhs)} = {rhs_tex}"),
                  substeps=[sub("Half of the x coefficient, squared, makes the left side a perfect square."),
                            sub(f"p/2 = {fmt(half)}, so (p/2)² = {fmt(half**2)}.")])
         run.push("perfect_square", f"The left side is now ({fmt(base)})², and the right side simplifies.",
                  _eq(sp.Pow(base, 2, evaluate=False), rhs),
                  substeps=[sub(f"{fmt(lhs)} = ({fmt(base)})²."),
-                           sub(f"{rhs_txt} = {fmt(rhs)}.")])
+                           sub(f"{rhs_txt} = {fmt(rhs)}.")],
+                 walk=walks.sq_perfect_walk(lhs, rhs_tex, base, rhs))
     s = sp.sqrt(rhs)
     if rhs == 0:
         eqs, note = [_eq(base, sp.S.Zero)], "The right side is 0, so there is only one solution."
@@ -285,11 +301,14 @@ def _by_square(run, a, b, c, std):
         eqs = [_eq(base, -s), _eq(base, s)]
         note = ("The right side is negative, so there are no real solutions; the solutions are complex."
                 if rhs < 0 else "Take the square root of both sides. Remember the ± : there are two solutions.")
-    run.push("square_root", note, eqs, substeps=[sub(f"√({fmt(rhs)}) = {fmt(s)}")])
+    run.push("square_root", note, eqs, substeps=[sub(f"√({fmt(rhs)}) = {fmt(s)}")], walk=walks.sq_root_walk(base, rhs, eqs))
     roots = _sorted_roots([sp.simplify(-half - s), sp.simplify(-half + s)])
     if half != 0:
+        walk = []
+        for e in eqs:
+            walk += isolate_walk(e, x, f"Solve {fmt(e)}.")
         run.push("solve_for_x", f"Subtract {fmt(half)} from both sides to get x." if half > 0 else
-                 f"Add {fmt(-half)} to both sides to get x.", [_eq(x, rt) for rt in roots])
+                 f"Add {fmt(-half)} to both sides to get x.", [_eq(x, rt) for rt in roots], walk=walk)
     run.answer(roots)
     return roots
 

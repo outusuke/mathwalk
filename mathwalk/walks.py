@@ -179,6 +179,26 @@ def put_back_walk(u, xk, roots) -> list:
     return out + [board_frame(_or([f"{result(L(xk))} = {L(r)}" for r in roots]), f"Now solve each equation for {fmt(xk)}.")]
 
 
+def cramer_det_walk(name, p, q, r, t, val) -> list:
+    col = {"D_x": (0, 2), "D_y": (1, 3)}.get(name, ())
+    cell = lambda i, v: move(L(v)) if i in col else L(v)
+    table = rf"\begin{{vmatrix}} {cell(0, p)} & {cell(1, q)} \\ {cell(2, r)} & {cell(3, t)} \end{{vmatrix}}"
+    why = ("Write the coefficients as a 2×2 table." if not col else
+           f"Write the coefficients as a table, but put the constants in the {'x' if name == 'D_x' else 'y'} column.")
+    return [board_frame(f"{name} = {table}", why),
+            board_frame(rf"{name} = {move(par(p))}\cdot{move(par(t))} - {move(par(q))}\cdot{move(par(r))}",
+                        "Top-left × bottom-right, minus top-right × bottom-left."),
+            board_frame(f"{name} = {result(L(val))}", "Work it out.")]
+
+
+def cramer_solve_walk(d, dx, dy, x, y, sx, sy) -> list:
+    stack = lambda a, b: rf"\begin{{gathered}}{a} \\ {b}\end{{gathered}}"
+    frac = lambda top, bot: rf"\dfrac{{{top}}}{{{bot}}}"
+    return [board_frame(stack(f"{L(x)} = {frac('D_x', 'D')}", f"{L(y)} = {frac('D_y', 'D')}"), "Divide each determinant by D."),
+            board_frame(stack(f"{L(x)} = {frac(move(L(dx)), move(L(d)))}", f"{L(y)} = {frac(move(L(dy)), move(L(d)))}"), "Put the numbers in."),
+            board_frame(stack(f"{L(x)} = {result(L(sx))}", f"{L(y)} = {result(L(sy))}"), "Divide.")]
+
+
 def back_sub_walk(v, expr, u, uval, vval) -> list:
     put = L(expr, symbol_names={u: move(par(uval))})
     return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),
@@ -292,6 +312,19 @@ def sq_root_walk(base, rhs, eqs) -> list:
            board_frame(rf"{result(L(base))} = {pm}\sqrt{{{L(rhs)}}}", "On the left the root and the square cancel out.")]
     if pm:
         out.append(board_frame(_or([result(sp.latex(e)) for e in eqs]), "Work out the root and split the ±."))
+    return out
+
+
+def approx_check_walk(eq, roots, x) -> list:
+    out = []
+    for r in roots:
+        names = {x: rf"\left({L(r)}\right)"}
+        lv, rv = sp.N(eq.lhs.subs(x, r), 4), sp.N(eq.rhs.subs(x, r), 4)
+        ok = abs(sp.N(eq.lhs.subs(x, r) - eq.rhs.subs(x, r), 20)) < 1e-9
+        out += check_board([(L(eq.lhs, symbol_names=names), L(eq.rhs, symbol_names=names)), (L(lv), L(rv))], ok,
+                           f"Check x ≈ {sp.N(r, 4)}: put it in place of x and work out each side.",
+                           "Both sides agree, so this solution is correct." if ok else "The sides differ, so this is not a solution.",
+                           margin=f"x ≈ {sp.N(r, 4)}")
     return out
 
 

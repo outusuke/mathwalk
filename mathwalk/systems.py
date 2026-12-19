@@ -290,11 +290,13 @@ def _cramer_steps(sol, std, r1, r2, x, y, syms, tv):
         before = (fmt(std[0]) + "   ;   " + fmt(std[1]), _sys(std, True)) if name == "D" else (f"D = {fmt(vals['D'])}", f"D = {sp.latex(vals['D'])}")
         sol.steps.append(Step("cramer_" + plain.lower(), why, before[0], f"{plain} = {txt(p)}·{txt(t)} − {txt(q)}·{txt(r)} = {fmt(val)}",
                               before[1], tex, val == sp.Matrix([[p, q], [r, t]]).det(),
-                              [sub("Determinant of a 2×2 table: top-left × bottom-right − top-right × bottom-left.")]))
+                              [sub("Determinant of a 2×2 table: top-left × bottom-right − top-right × bottom-left.")],
+                              walk=walks.cramer_det_walk(name, p, q, r, t, val)))
     sx, sy = vals["D_x"] / vals["D"], vals["D_y"] / vals["D"]
     sols = [_eq(x, sx), _eq(y, sy)]
     ok = V.lin_equiv(std, sols, syms) and (tv is None or (sx, sy) == tuple(tv))
     sol.steps.append(_step("cramer_solve", "Divide: x = Dx / D and y = Dy / D (D is not 0, so there is exactly one solution).",
                            f"D = {fmt(vals['D'])},  Dx = {fmt(vals['D_x'])},  Dy = {fmt(vals['D_y'])}", sols, ok,
                            substeps=[sub(f"x = Dx / D = {fmt(vals['D_x'])}/{txt(vals['D'])} = {fmt(sx)}"),
-                                     sub(f"y = Dy / D = {fmt(vals['D_y'])}/{txt(vals['D'])} = {fmt(sy)}")]))
+                                     sub(f"y = Dy / D = {fmt(vals['D_y'])}/{txt(vals['D'])} = {fmt(sy)}")],
+                           walk=walks.cramer_solve_walk(vals["D"], vals["D_x"], vals["D_y"], x, y, sx, sy)))

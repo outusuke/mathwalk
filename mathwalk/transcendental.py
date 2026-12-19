@@ -7,7 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
-from .walks import exponentiate_walk
+from .walks import approx_check_walk, exponentiate_walk
 from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
 from . import trig_walks as TW
@@ -421,7 +421,7 @@ def solve_log(eq, x, problem):
         chk.append(f"{x} = {fmt(r)} ≈ {sp.N(r, 4)}: {sp.N(l, 4)} = {sp.N(rr, 4)} {'✓' if mark else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.", eq,
                                "   and   ".join(chk) or "no solutions", exact, check=V.sampled(agree),
-                               substeps=check_subs(eq, x, good, approx=True)))
+                               substeps=check_subs(eq, x, good, approx=True), walk=approx_check_walk(eq, good, x)))
     sol.answer = "   or   ".join(f"{x} = {fmt(r)}" for r in good) or "No solution"
     sol.answer_latex = r" \quad\text{or}\quad ".join(f"{x} = {fmt_latex(r)}" for r in good) or "No solution"
     if good:

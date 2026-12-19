@@ -4,6 +4,8 @@ import sympy as sp
 
 from . import verify as V
 from .errors import SOFT_ERRORS
+from . import walks
+from .linear import solve_for_walk
 from .models import fmt, fmt_latex, sub
 from .teach import expand_subs, plug_in_subs, poly_solve_subs
 
@@ -91,7 +93,8 @@ def substitution_steps(eqs, syms, res):
             iso_subs.append(sub(f"Divide both sides by {fmt(coef)} so {fmt(v)} is alone.", fmt_latex(_eq(v, expr))))
         iso_subs.append(sub(f"Keep this formula: wherever {fmt(v)} appears, it can be replaced by {fmt(expr)}.", fmt_latex(_eq(v, expr))))
         ok = sp.simplify(sp.expand(lin) - coef * (v - expr)) == 0
-        steps.append(_step("isolate_variable", iso_why, line, _eq(v, expr), ok, substeps=iso_subs))
+        steps.append(_step("isolate_variable", iso_why, line, _eq(v, expr), ok, substeps=iso_subs,
+                           walk=solve_for_walk(line, v, expr, f"Get {fmt(v)} alone.")))
 
         shown = {v: _paren(expr)}
         replaced = curve.lhs.subs(v, expr)
@@ -100,11 +103,13 @@ def substitution_steps(eqs, syms, res):
         sub_subs += expand_subs(replaced, sp.expand(replaced))
         sub_subs.append(sub("Move everything to the left so the right side is 0. Now only one unknown is left.", fmt_latex(eq_u)))
         ok2 = sp.expand(sp.expand(replaced - curve.rhs) - g) == 0
-        steps.append(_step("substitute", f"Substitute {fmt(v)} = {fmt(expr)} into the other equation.", curve, eq_u, ok2, substeps=sub_subs))
+        steps.append(_step("substitute", f"Substitute {fmt(v)} = {fmt(expr)} into the other equation.", curve, eq_u, ok2, substeps=sub_subs,
+                           walk=walks.sys_sub_walk(v, expr, curve, eq_u)))
 
         ok3 = V.roots_are(eq_u, uroots, u)
         steps.append(_step("solve_one_variable", f"Solve for {fmt(u)}.", eq_u,
-                           "   or   ".join(f"{fmt(u)} = {fmt(r)}" for r in uroots), ok3, substeps=poly_solve_subs(eq_u, u)))
+                           "   or   ".join(f"{fmt(u)} = {fmt(r)}" for r in uroots), ok3, substeps=poly_solve_subs(eq_u, u),
+                           walk=walks.roots_walk(eq_u, u, uroots)))
 
         back = []
         for r, w in pairs_u:
@@ -119,7 +124,8 @@ def substitution_steps(eqs, syms, res):
         steps.append(_step("back_substitute", f"Use {fmt(v)} = {fmt(expr)} to find {fmt(v)} for each {fmt(u)}.",
                            "   or   ".join(f"{fmt(u)} = {fmt(r)}" for r in uroots),
                            "   or   ".join(", ".join(f"{fmt(s)} = {fmt(val)}" for s, val in zip(syms, m)) for m in mine),
-                           ok4, substeps=back))
+                           ok4, substeps=back,
+                           walk=[f for r, w in pairs_u for f in walks.back_sub_walk(v, expr, u, r, w)]))
 
         sat = all(sp.simplify((e.lhs - e.rhs).subs(dict(zip(syms, m)))) == 0 for m in mine for e in eqs)
         steps.append(_step("check", "Check each pair in BOTH original equations.", eqs,

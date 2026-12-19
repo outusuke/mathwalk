@@ -166,6 +166,11 @@ def ineq_shift_walk(split_tex, base, half, s, rel_lo, rel_hi, greater, final_tex
             board_frame(result(final_tex.replace(" and ", r" \;\text{and}\; ")), "Now x is alone.")]
 
 
+def roots_walk(eq, var, roots) -> list:
+    return [board_frame(sp.latex(eq), f"Solve for {var}."),
+            board_frame(_or([f"{L(var)} = {result(L(r))}" for r in roots]), "These are the solutions.")]
+
+
 def back_sub_walk(v, expr, u, uval, vval) -> list:
     put = L(expr, symbol_names={u: move(par(uval))})
     return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),

@@ -6,7 +6,7 @@ from . import verify as V
 from .errors import SOFT_ERRORS
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .teach import zero_product_subs
-from .walks import standard_walk
+from .walks import standard_walk, zero_product_walk
 
 _COS2 = [("1 − 2sin²x", lambda S, C: 1 - 2 * S ** 2),
          ("2cos²x − 1", lambda S, C: 2 * C ** 2 - 1),
@@ -141,7 +141,8 @@ def solve_trig_identity(eq, x, problem):
         cases_eq = [_eq(b.subs(back), 0) for b in parts]
         sol.steps.append(make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.",
                                    _eq(prod, 0), cases_eq, sp.expand(sp.Mul(coef, *[b ** m for b, m in facs]) - G) == 0,
-                                   substeps=zero_product_subs([b.subs(back) for b in parts], x)))
+                                   substeps=zero_product_subs([b.subs(back) for b in parts], x),
+                                   walk=zero_product_walk(_eq(prod, 0), cases_eq)))
     xs_all, ok_all, proved = [], True, True
     for ce in cases_eq:
         part = solve_trig(ce, x, fmt(ce))

@@ -164,7 +164,8 @@ def _by_factoring(run, a, b, c, D, std, factors):
     pairs = sorted(((sp.solve(f, x)[0], f) for f, _m in factors), key=lambda t: float(sp.re(t[0])))
     run.push("zero_product", "If a product is 0, at least one factor must be 0. Set each factor equal to 0.",
              [_eq(f, sp.S.Zero) for _r, f in pairs],
-             substeps=[sub("Zero-product rule: if A·B = 0 then A = 0 or B = 0.")])
+             substeps=[sub("Zero-product rule: if A·B = 0 then A = 0 or B = 0.")],
+             walk=walks.zero_product_walk(_eq(factored, sp.S.Zero), [_eq(f, sp.S.Zero) for _r, f in pairs]))
     roots = [rt for rt, _f in pairs]
     solve_walk = []
     for rt, f in pairs:

@@ -8,7 +8,7 @@ from .inequality import _FLIP, _LATEX, _OPS, _finish, _rel, R, set_ineq_text
 from .models import Solution, Step, fmt, fmt_latex, sub
 from .quadratic import _abc_substeps, _disc_substeps
 from .walks import ineq_answer_frame, standard_walk
-from .walkthrough import tex_frame
+from .walkthrough import board_frame, result as green, tex_frame
 
 METHODS = (("sign_table", "Using a sign table"), ("parabola", "Using the parabola graph"),
            ("square", "By completing the square"))
@@ -135,7 +135,8 @@ def _square(l, op, r, x, truth, problem, f, a, b, c):
             split = (f"{fmt(-s)} {op2} {fmt(base)} {op2} {fmt(s)}", rf"{sp.latex(-s)} {_LATEX[op2]} {sp.latex(base)} {_LATEX[op2]} {sp.latex(s)}")
             why = "|A| is smaller than a number when A lies between its negative and the number: write one double inequality."
         sol.steps.append(_mk("split_absolute", why, new, split, V.same_set(pieces, truth),
-                             [sub("|A| measures the distance of A from 0, so a condition on |A| is a condition on how far A is from 0.")]))
+                             [sub("|A| measures the distance of A from 0, so a condition on |A| is a condition on how far A is from 0.")],
+                             walk=[board_frame(fmt_latex(new), why), board_frame(green(split[1]), "Split it.")]))
         result = pieces
         if half != 0:
             sol.steps.append(_mk("solve_for_x", f"Subtract {fmt(half)} from every part to get x." if half > 0 else f"Add {fmt(-half)} to every part to get x.",

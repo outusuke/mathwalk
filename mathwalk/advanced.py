@@ -7,7 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import isolate_walk, solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
-from .walks import quad_check_walk, same_base_walk, square_walk, take_log_walk
+from .walks import quad_check_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
@@ -419,7 +419,8 @@ def solve_abs(eq, x, problem):
                                [e1, e2] if v != 0 else e1,
                                V.equiv(cur, [e1, e2] if v != 0 else e1, x, V.R),
                                substeps=two_cases_subs(inner, v, x) if v != 0 else
-                               [sub("The only number whose distance from 0 is 0 is 0 itself, so A = 0: just one equation.")]))
+                               [sub("The only number whose distance from 0 is 0 is 0 itself, so A = 0: just one equation.")],
+                               walk=split_abs_walk(cur, inner, v, [e1, e2] if v != 0 else [e1])))
     roots = []
     for e in ([e1, e2] if v != 0 else [e1]):
         r, subs = _inner(e, x)
@@ -448,7 +449,8 @@ def solve_polynomial(eq, x, problem):
         facs = [b for b, _ in sp.factor_list(poly)[1]]
         cases = [_eq(b, 0) for b in facs]
         sol.steps.append(make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.", new, cases,
-                                   V.equiv(new, cases, x), substeps=zero_product_subs(facs, x)))
+                                   V.equiv(new, cases, x), substeps=zero_product_subs(facs, x),
+                                   walk=zero_product_walk(new, cases)))
     else:
         cases = [_eq(fac, 0)]
     roots = []

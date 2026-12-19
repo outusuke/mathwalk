@@ -5,6 +5,7 @@ import sympy as sp
 
 from . import verify as V
 from .models import Solution, fmt, make_step, sub
+from .walks import zero_product_walk
 
 
 def _attach(sol, first_title, alt, alt_title):
@@ -58,7 +59,8 @@ def add_factoring_method(sol, eq, x, problem, g, u, t, roots):
                   sp.expand(sp.Mul(*[fa for _r, fa in lin]).subs(u, t) * sp.factor_list(g, u)[0] - f) == 0,
                   substeps=[sub(f"The expression is a polynomial in {fmt(t)}, so it factors like a polynomial.")]),
         make_step("zero_product", "If a product is 0, at least one factor is 0. Set each factor to 0.", _eq(shown, 0), cases,
-                  {r for r, _f in lin} == set(roots), substeps=[sub("Zero-product rule: if A·B = 0 then A = 0 or B = 0.")]),
+                  {r for r, _f in lin} == set(roots), substeps=[sub("Zero-product rule: if A·B = 0 then A = 0 or B = 0.")],
+                  walk=zero_product_walk(_eq(shown, 0), cases)),
     ]
     xs, ok, proved = [], True, True
     for case in cases:

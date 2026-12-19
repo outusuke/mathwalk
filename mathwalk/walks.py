@@ -132,6 +132,19 @@ def exponentiate_walk(arg, c, val) -> list:
             board_frame(rf"{arg} = {result(val)}", "The argument equals e to the power c.")]
 
 
+def zero_product_walk(eq, cases) -> list:
+    return [board_frame(sp.latex(eq), "If a product is 0, at least one factor must be 0."),
+            board_frame(_or([result(sp.latex(c)) for c in cases]), "Set each factor equal to 0.")]
+
+
+def split_abs_walk(cur, inner, v, cases) -> list:
+    pm = move(r"\pm")
+    out = [board_frame(sp.latex(cur), "The distance from 0 is v, so the inside is v or −v." if v != 0 else "Only 0 is 0 away from 0.")]
+    if v != 0:
+        out.append(board_frame(f"{L(inner)} = {pm}{L(v)}", "Keep both signs."))
+    return out + [board_frame(_or([result(sp.latex(c)) for c in cases]), "Split into two equations." if v != 0 else "One equation.")]
+
+
 def back_sub_walk(v, expr, u, uval, vval) -> list:
     put = L(expr, symbol_names={u: move(par(uval))})
     return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),

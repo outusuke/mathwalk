@@ -498,6 +498,13 @@ function board(frames){
     b.appendChild(r); return r; });
   return b;
 }
+// a board line that is too wide for the screen is scaled down, never scrolled
+function fitBoards(){
+  document.querySelectorAll(".bmath").forEach(m => { m.style.fontSize = ""; let k = 1;
+    while(m.clientWidth && m.scrollWidth > m.clientWidth && k > .55) m.style.fontSize = (k *= .94) + "em"; });
+}
+addEventListener("resize", fitBoards);
+document.fonts && document.fonts.addEventListener("loadingdone", fitBoards);
 function render(all, pick){
   const out = $("out"); out.textContent = "";
   const ms = all.methods || [], cur = ms.find(m => m.key === pick) || ms.find(m => m.default);
@@ -550,13 +557,14 @@ function render(all, pick){
       const nb = document.createElement("button"), ab = document.createElement("button");
       nb.className = "next"; ab.className = "next alt2"; ab.textContent = "Show all";
       const upd = () => { nb.textContent = shown < cards.length ? "Next step (" + shown + "/" + cards.length + ")" : "Show answer"; };
-      const reveal = n => { cards.forEach((c,i) => c.hidden = i >= n); a.hidden = n < cards.length; if(n >= cards.length){ nb.remove(); ab.remove(); } upd(); paintAll(); };
+      const reveal = n => { cards.forEach((c,i) => c.hidden = i >= n); a.hidden = n < cards.length; if(n >= cards.length){ nb.remove(); ab.remove(); } upd(); paintAll(); fitBoards(); };
       nb.onclick = () => { if(shown < cards.length) reveal(++shown); else reveal(cards.length); };
       ab.onclick = () => reveal(cards.length);
       const bar = document.createElement("div"); bar.className = "bar"; bar.append(nb, ab);
       out.insertBefore(bar, a); upd();
     }
     if(matchMedia("(pointer:coarse)").matches && out.getBoundingClientRect().top > innerHeight * .55) out.scrollIntoView({behavior:"smooth", block:"start"});
+    fitBoards();
 }
 // math editor: MathLive gives LaTeX and the server turns it into the text the solver reads
 let mf = null, editorOn = false, fromEditor = "", editorReady = null;

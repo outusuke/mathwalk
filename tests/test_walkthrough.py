@@ -179,3 +179,15 @@ def test_check_elimination_and_cancel_walks_are_boards():
     for q, rule in (("(x^2-4)/(x-2)", "cancel_common_factor"), ("lim x->2 (x^2-4)/(x-2)", "factor_and_cancel")):
         w = walk(q, rule)
         assert all(f["board"] for f in w) and any("bd-cancel" in f["latex"] for f in w) and "bd-res" in w[-1]["latex"], q
+
+
+def test_root_check_factor_solving_and_system_solving_are_boards():
+    def walk(q, rule):
+        return next(st.walk for st in solve(q).steps if st.rule == rule)
+    chk = walk("sqrt(x)=x-2", "check")
+    assert all(f["board"] for f in chk) and "bd-op" in chk[1]["latex"] and "bd-res" in chk[3]["latex"]
+    fac = walk("2x^2+7x+3=0", "solve_factors")
+    assert all(f["board"] for f in fac if f["kind"] == "tex") and sum("bd-cancel" in f["latex"] for f in fac) == 1
+    for q in ("2x+3y=7, 3x-2y=4", "x+y=5, x-y=1"):
+        w = [f for f in walk(q, "solve_one_variable") if f["kind"] == "tex"]
+        assert all(f["board"] for f in w) and any("bd-cancel" in f["latex"] for f in w), q

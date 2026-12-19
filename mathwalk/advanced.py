@@ -7,6 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
+from .walks import quad_check_walk
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
@@ -74,7 +75,7 @@ def _check_step(sol, orig, x, roots):
         parts.append(f"{x} = {fmt(r)}: {fmt(l)} = {fmt(rr)} {'✓' if exact else '✗'}")
     sol.steps.append(make_step("check", "Check each answer in the original equation.",
                                orig, "   and   ".join(parts) or "no candidates", agree,
-                               substeps=check_subs(orig, x, roots, approx=True)))
+                               substeps=check_subs(orig, x, roots, approx=True), walk=quad_check_walk(orig, roots, x)))
 
 
 def _keep_real(sol, x, roots):

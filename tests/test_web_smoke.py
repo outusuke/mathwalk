@@ -693,3 +693,11 @@ def test_check_and_elimination_and_cancel_are_boards_with_colours(page):
     solve(page, "3x+3=12", show_all=True)
     check = page.locator(".board").last
     assert check.locator(".bline").count() == 3 and "12=12" in check.locator(".bline").last.inner_text().replace(" ", "").replace("\n", "")
+
+
+def test_root_check_factor_solving_and_system_solving_boards_fit_a_phone(page):
+    for q in ("sqrt(x)=x-2", "|x-2|=5", "2x^2+7x+3=0", "2x+3y=7, 3x-2y=4"):
+        solve(page, q, show_all=True)
+        assert page.locator(".board").count() and not page.locator(".board button").count(), q
+        assert page.evaluate("[...document.querySelectorAll('.bmath')].every(m => m.scrollHeight <= m.clientHeight + 1 && m.scrollWidth <= m.clientWidth + 1)"), q
+        assert not page.errors and no_sideways_scroll(page)

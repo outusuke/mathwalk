@@ -9,6 +9,7 @@ from sympy import Rational as Q
 from .models import Solution, Step, fmt, fmt_latex, sub, plain_to_latex
 from .parser import parse_equation
 from . import walks
+from .linear import isolate_walk
 from .teach import linear_solve_subs, plug_in_subs, isolate_subs
 
 
@@ -194,7 +195,7 @@ def _solve_linear_system(eqs, syms, problem, method=None):
         uval = sp.solve(sp.Eq(subd.lhs, subd.rhs), u)[0]
         sol.steps.append(_step("solve_one_variable", f"Solve for {fmt(u)}.", simp, _eq(u, uval),
                                V.lin_equiv([simp], [_eq(u, uval)], syms) and (tv is None or uval == (tv[0] if u == x else tv[1])),
-                               substeps=linear_solve_subs(simp, u)))
+                               substeps=linear_solve_subs(simp, u), walk=isolate_walk(simp, u, f"Solve for {fmt(u)}.")))
         vval = sp.simplify(expr.subs(u, uval))
         sol.steps.append(_step("back_substitute", f"Put {fmt(u)} = {fmt(uval)} back into {fmt(v)} = {fmt(expr)}.",
                                _eq(v, expr.subs(u, sp.UnevaluatedExpr(uval))), _eq(v, vval),
@@ -243,7 +244,8 @@ def _solve_linear_system(eqs, syms, problem, method=None):
             sol.steps.append(_step("solve_one_variable", f"Divide by {fmt(osum_coef)} to find {fmt(o_var)}.", added, _eq(o_var, oval),
                                    V.lin_equiv([added], [_eq(o_var, oval)], syms)
                                    and (tv is None or oval == (tv[0] if o_var == x else tv[1])),
-                                   substeps=linear_solve_subs(added, o_var)))
+                                   substeps=linear_solve_subs(added, o_var),
+                                   walk=isolate_walk(added, o_var, f"Divide by {fmt(osum_coef)} to find {fmt(o_var)}.")))
             ai, bi = (a1, b1)
             ei = a1 if e_var == x else b1
             oi = b1 if e_var == x else a1
@@ -256,7 +258,7 @@ def _solve_linear_system(eqs, syms, problem, method=None):
             sol.steps.append(_step("solve_one_variable", f"Solve for {fmt(e_var)}.", back, _eq(e_var, eval_),
                                    V.lin_equiv([back], [_eq(e_var, eval_)], syms)
                                    and (tv is None or eval_ == (tv[0] if e_var == x else tv[1])),
-                                   substeps=linear_solve_subs(back, e_var)))
+                                   substeps=linear_solve_subs(back, e_var), walk=isolate_walk(back, e_var, f"Solve for {fmt(e_var)}.")))
 
     if tv is not None:
         sx, sy = tv

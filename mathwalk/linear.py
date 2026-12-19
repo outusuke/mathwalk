@@ -57,6 +57,22 @@ def divide_walk(cur, new, a, explain, rel="=", rel_after=None):
                         rel, rel_after, struck=struck, calc=calc, margin=margin)
 
 
+def isolate_walk(cur, x, explain):
+    """Board for a*x + b = c: move b across, then divide by a. Empty when cur has another shape."""
+    p = sp.Poly(cur.lhs, x)
+    if p.degree() != 1 or cur.rhs.has(x) or not all(c.is_number for c in p.all_coeffs()):
+        return []
+    a, b = p.all_coeffs()
+    frames, now = [], cur
+    if b != 0:
+        now = _eq(a * x, cur.rhs - b)
+        frames = _shift_walk(cur, now, b, "l", explain)
+    if a != 1:
+        w = divide_walk(now, _eq(x, now.rhs / a), a, f"Divide both sides by {fmt(a)}." if frames else explain)
+        frames += w[1:] if frames else w
+    return frames
+
+
 def _check_walk(eq, x, v, ph, lv, rv):
     """Substitute, evaluate each side with the arithmetic engine, compare."""
     from .arithmetic import solve_arithmetic

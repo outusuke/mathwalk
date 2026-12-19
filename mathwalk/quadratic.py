@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import sympy as sp
 
+from .linear import isolate_walk
 from .models import Solution, Step, make_step, fmt, fmt_latex, sub
 from .verify import solution_set, same_set
 from . import walks
+from .walkthrough import board_frame
 
 
 def _eq(l, r):
@@ -164,8 +166,12 @@ def _by_factoring(run, a, b, c, D, std, factors):
              [_eq(f, sp.S.Zero) for _r, f in pairs],
              substeps=[sub("Zero-product rule: if A·B = 0 then A = 0 or B = 0.")])
     roots = [rt for rt, _f in pairs]
+    solve_walk = []
+    for rt, f in pairs:
+        line = _eq(f, sp.S.Zero)
+        solve_walk += isolate_walk(line, x, f"Solve {fmt(f)} = 0.") or [board_frame(fmt_latex(line), f"Solve {fmt(f)} = 0.")]
     run.push("solve_factors", "Solve each simple equation.", [_eq(x, rt) for rt in roots],
-             substeps=[sub(f"{fmt(f)} = 0  →  x = {fmt(rt)}") for rt, f in pairs])
+             substeps=[sub(f"{fmt(f)} = 0  →  x = {fmt(rt)}") for rt, f in pairs], walk=solve_walk)
     run.answer(roots)
     return roots
 

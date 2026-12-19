@@ -74,7 +74,12 @@ def simplify_rational(expr, problem) -> Solution | None:
             subs.append(sub(f"{label.capitalize()} {fmt(sp.expand(p))}: {h[0]}", h[1]))
     factored = _frac(fn, fd)
     sol.steps.append(make_step("factor", "Factor the numerator and the denominator.",
-                               cur, factored, same_expr(getattr(cur, 'expr', cur), factored.expr), substeps=subs))
+                               cur, factored, same_expr(getattr(cur, 'expr', cur), factored.expr), substeps=subs,
+                               walk=[board_frame(fmt_latex(cur), "Start from this."),
+                                     board_frame(r"\begin{gathered}" + rf"\text{{top: }}{sp.latex(sp.expand(num))} = {green(sp.latex(fn))}"
+                                                 + r" \\ " + rf"\text{{bottom: }}{sp.latex(sp.expand(den))} = {green(sp.latex(fd))}" + r"\end{gathered}",
+                                                 "Factor each one."),
+                                     board_frame(green(fmt_latex(factored)), "Put the factors back in the fraction.")]))
 
     result = sp.cancel(tog)
     bad = sorted(sp.solve(den, x), key=lambda r: sp.re(sp.N(r)))

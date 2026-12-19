@@ -696,7 +696,7 @@ def test_check_and_elimination_and_cancel_are_boards_with_colours(page):
 
 
 def test_root_check_factor_solving_and_system_solving_boards_fit_a_phone(page):
-    for q in ("sqrt(x)=x-2", "|x-2|=5", "2x^2+7x+3=0", "2x+3y=7, 3x-2y=4", "lim x->oo (3x^2+1)/(x^2-5)", "lim x->oo (2x^3+x)/(5x^3-4x+7)"):
+    for q in ("sqrt(x)=x-2", "|x-2|=5", "2x^2+7x+3=0", "2x+3y=7, 3x-2y=4", "lim x->oo (3x^2+1)/(x^2-5)", "lim x->oo (2x^3+x)/(5x^3-4x+7)", "x+2y=8, 3x-y=3"):
         solve(page, q, show_all=True)
         assert page.locator(".board").count() and not page.locator(".board button").count(), q
         assert page.evaluate("[...document.querySelectorAll('.bmath')].every(m => m.scrollHeight <= m.clientHeight + 1 && m.scrollWidth <= m.clientWidth + 1)"), q

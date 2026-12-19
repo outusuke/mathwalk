@@ -9,7 +9,7 @@ from sympy import Rational as Q
 from .models import Solution, Step, fmt, fmt_latex, sub, plain_to_latex
 from .parser import parse_equation
 from . import walks
-from .linear import isolate_walk
+from .linear import isolate_walk, solve_for_walk
 from .teach import linear_solve_subs, plug_in_subs, isolate_subs
 
 
@@ -180,7 +180,8 @@ def _solve_linear_system(eqs, syms, problem, method=None):
         sol.steps.append(_step("isolate_variable", f"Solve equation {i+1} for {fmt(v)} (its coefficient is {fmt(cv)}, so no fractions appear)." if abs(cv) == 1
                                else f"Solve equation {i+1} for {fmt(v)}.",
                                std[i], _eq(v, expr), V.lin_equiv([std[i]], [_eq(v, expr)], syms),
-                               substeps=isolate_subs(std[i], v, expr, i + 1)))
+                               substeps=isolate_subs(std[i], v, expr, i + 1),
+                               walk=solve_for_walk(std[i], v, expr, f"Solve equation {i+1} for {fmt(v)}.")))
         aj, bj, cj = (a2, b2, c2) if i == 0 else (a1, b1, c1)
         cvj, cuj = (aj, bj) if v == x else (bj, aj)
         subd = _eq(cvj * expr + cuj * u, cj)

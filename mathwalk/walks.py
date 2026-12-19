@@ -141,11 +141,11 @@ def sys_add_walk(s1, s2, added, e_var) -> list:
 
 
 def sys_sub_walk(v, expr, other, subd) -> list:
-    names = {v: new(rf"\left({L(expr)}\right)")}
-    return [tex_frame(f"{L(v)} = {L(expr)}", f"We will replace {v} by this expression."),
-            tex_frame(f"{L(other.lhs, symbol_names=names)} = {L(other.rhs, symbol_names=names)}",
-                      f"In the other equation, write ({L(expr)}) in place of {v}."),
-            tex_frame(f"{L(subd.lhs)} = {L(subd.rhs)}", f"Now there is only one unknown left.")]
+    names = {v: move(rf"\left({L(expr)}\right)")}
+    return [board_frame(f"{L(v)} = {L(expr)}", f"We will replace {v} by this expression."),
+            board_frame(f"{L(other.lhs, symbol_names=names)} = {L(other.rhs, symbol_names=names)}",
+                        f"In the other equation, write ({L(expr)}) in place of {v}."),
+            board_frame(result(f"{L(subd.lhs)} = {L(subd.rhs)}"), "Now there is only one unknown left.")]
 
 
 def sys_check_walk(std, sx, sy, x, y) -> list:

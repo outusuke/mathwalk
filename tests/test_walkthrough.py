@@ -101,7 +101,7 @@ def test_system_pages():
     sol = solve("3x+2y=16, 5x-4y=6")
     assert any("hline" in x for x in _tex(sol, "add_equations"))
     sol = solve("x+y=5, x-y=1")
-    assert any("hl-new" in x for x in _tex(sol, "substitute"))
+    assert any("bd-op" in x for x in _tex(sol, "substitute"))
     assert len(sol.steps[-1].walk) == 4
 
 
@@ -203,3 +203,11 @@ def test_limit_infinity_steps_and_abs_cases_are_boards():
     cases = walks("|x-2|=5", "solve_case")
     assert len(cases) == 2 and all(f["board"] for w in cases for f in w if f["kind"] == "tex")
     assert not any(f.get("board") for f in walks("|2x+1|=|x-4|", "solve_case")[0])      # both sides have x: pager
+
+
+def test_substitution_method_steps_are_boards():
+    sol = solve("x+2y=8, 3x-y=3")
+    iso = next(st.walk for st in sol.steps if st.rule == "isolate_variable")
+    sub = next(st.walk for st in sol.steps if st.rule == "substitute")
+    assert all(f["board"] for f in iso + sub) and iso[1]["latex"].count("bd-op") == 2 and "bd-res" in iso[-1]["latex"]
+    assert "bd-op" in sub[1]["latex"] and "bd-res" in sub[-1]["latex"]

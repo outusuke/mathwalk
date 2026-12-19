@@ -76,6 +76,19 @@ def isolate_walk(cur, x, explain):
     return frames
 
 
+def solve_for_walk(cur, v, expr, explain):
+    """Board for a*v + (one other term) = c: move the other term across, then divide by a."""
+    a = cur.lhs.coeff(v)
+    rest = sp.expand(cur.lhs - a * v)
+    if a == 0 or rest == 0 or rest.is_Add:
+        return []
+    now = _eq(a * v, sp.expand(cur.rhs - rest))
+    frames = _shift_walk(cur, now, rest, "l", explain)
+    if a != 1:
+        frames += divide_walk(now, _eq(v, expr), a, f"Divide both sides by {fmt(a)}.")[1:]
+    return frames
+
+
 def _check_walk(eq, x, v, ph, lv, rv):
     """Substitute, evaluate each side with the arithmetic engine, compare."""
     from .arithmetic import solve_arithmetic

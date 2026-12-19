@@ -7,7 +7,7 @@ from . import verify as V
 from .advanced import _check_step, _eq, _finish, _inner
 from .models import Solution, fmt, make_step, sub
 from .teach import exp_take_log_subs, solve_case_subs
-from .walks import common_base_walk, take_log_walk
+from .walks import common_base_walk, roots_walk, take_log_walk
 
 
 def _log_alt(sol, eq, x, problem, prefix, cur, pexp, rhs, b):
@@ -19,7 +19,8 @@ def _log_alt(sol, eq, x, problem, prefix, cur, pexp, rhs, b):
                                walk=take_log_walk(cur, b, pexp, rhs, new)))
     roots, subs = _inner(new, x)
     alt.steps.append(make_step("solve_exponent", "Solve for x.", new, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
-                               V.roots_are(new, roots, x), substeps=subs or solve_case_subs(new, x, roots, subs)))
+                               V.roots_are(new, roots, x), substeps=subs or solve_case_subs(new, x, roots, subs),
+                               walk=roots_walk(new, x, roots)))
     tidy = [sp.simplify(sp.expand_log(r, force=True)) for r in roots]
     if tidy != roots:
         alt.steps.append(make_step(
@@ -69,7 +70,8 @@ def _common_base_alt(sol, eq, x, problem, prefix, cur, pexp, rhs, b):
                                walk=common_base_walk(both, p, same)))
     roots, subs = _inner(same, x)
     alt.steps.append(make_step("solve_exponent", "Solve for x.", same, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
-                               V.roots_are(same, roots, x), substeps=subs or solve_case_subs(same, x, roots, subs)))
+                               V.roots_are(same, roots, x), substeps=subs or solve_case_subs(same, x, roots, subs),
+                               walk=roots_walk(same, x, roots)))
     _check_step(alt, eq, x, roots)
     alt.alt_forms = sol.alt_forms
     return _finish(alt, eq, x, roots)

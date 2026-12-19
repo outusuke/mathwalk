@@ -171,6 +171,14 @@ def roots_walk(eq, var, roots) -> list:
             board_frame(_or([f"{L(var)} = {result(L(r))}" for r in roots]), "These are the solutions.")]
 
 
+def put_back_walk(u, xk, roots) -> list:
+    out = []
+    for r in roots:
+        out += [board_frame(f"{L(u)} = {L(r)}", f"Put {fmt(xk)} back in place of {u}."),
+                board_frame(f"{move(L(xk))} = {L(r)}", f"Write {fmt(xk)} where {u} was.")]
+    return out + [board_frame(_or([f"{result(L(xk))} = {L(r)}" for r in roots]), f"Now solve each equation for {fmt(xk)}.")]
+
+
 def back_sub_walk(v, expr, u, uval, vval) -> list:
     put = L(expr, symbol_names={u: move(par(uval))})
     return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),

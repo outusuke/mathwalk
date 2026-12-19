@@ -6,6 +6,7 @@ import sympy as sp
 from . import verify as V
 from .advanced import _check_step, _closed_form_roots, _eq, _finish, _inner
 from .models import Solution, fmt, make_step, sub
+from .walks import put_back_walk, roots_walk
 
 
 def disguised_quadratic(poly, x):
@@ -45,12 +46,14 @@ def solve_by_substitution(eq, x, problem):
                   sub(f"Then x^{2*k} = ({fmt(xk)})² = {u}².", rf"x^{{{2*k}}} = \left({sp.latex(xk)}\right)^2 = {u}^2")]))
     us, subs = _inner(quad, u)
     sol.steps.append(make_step("solve_u", f"Solve the quadratic equation for {u}.", quad,
-                               [_eq(u, r) for r in us] or "no solutions", V.roots_are(quad, us, u), substeps=subs))
+                               [_eq(u, r) for r in us] or "no solutions", V.roots_are(quad, us, u), substeps=subs,
+                               walk=roots_walk(quad, u, us) if us else None))
     cases = [_eq(xk, r) for r in us]
     sol.steps.append(make_step(
         "back_substitute", f"Put {fmt(xk)} back in place of {u}: each value of {u} gives an equation in x.", [_eq(u, r) for r in us], cases,
         V.same_set(sp.Union(*[sp.solveset(xk - r, x, V.CX) for r in us]), sp.solveset(poly, x, V.CX)),
-        substeps=[sub(f"Since {u} = {fmt(xk)}, replace {u} by {fmt(xk)} in each answer.")]))
+        substeps=[sub(f"Since {u} = {fmt(xk)}, replace {u} by {fmt(xk)} in each answer.")],
+        walk=put_back_walk(u, xk, us)))
     roots = []
     for e, r in zip(cases, us):
         found = _closed_form_roots(e, x)
@@ -60,7 +63,7 @@ def solve_by_substitution(eq, x, problem):
         why = ("Take the square root of both sides. Remember the ±: both +√ and −√ work."
                if k == 2 else f"Solve {fmt(e)}.")
         sol.steps.append(make_step("solve_case", why, e, "   or   ".join(f"{x} = {fmt(t)}" for t in found),
-                                   V.roots_are(e, found, x)))
+                                   V.roots_are(e, found, x), walk=roots_walk(e, x, found)))
     roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
     _check_step(sol, eq, x, roots)
     return _finish(sol, eq, x, roots, how="complex")

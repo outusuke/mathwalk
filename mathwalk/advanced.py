@@ -7,7 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import isolate_walk, solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
-from .walks import quad_check_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
+from .walks import quad_check_walk, roots_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
@@ -116,7 +116,8 @@ def solve_rational(eq, x, problem):
     roots, subs = _inner(new, x)
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", new,
                                "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
-                               V.roots_are(new, roots, x), substeps=subs))
+                               V.roots_are(new, roots, x), substeps=subs,
+                               walk=roots_walk(new, x, roots)))
     roots = _keep_real(sol, x, roots)
     good = [r for r in roots if r not in bad]
     if len(good) != len(roots):
@@ -188,7 +189,8 @@ def _solve_two_radicals(eq, x, problem, rads):
     roots, subs = _inner(sq2, x)
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", sq2,
                                "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
-                               V.roots_are(sq2, roots, x), substeps=subs))
+                               V.roots_are(sq2, roots, x), substeps=subs,
+                               walk=roots_walk(sq2, x, roots)))
     good = [r for r in roots if sp.simplify(eq.lhs.subs(x, r) - eq.rhs.subs(x, r)) == 0]
     _check_step(sol, eq, x, roots)
     if len(good) != len(roots):
@@ -227,7 +229,8 @@ def solve_radical(eq, x, problem):
     roots, subs = _inner(sq, x)
     sol.steps.append(make_step("solve_polynomial", "Solve the resulting equation.", sq,
                                "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
-                               V.roots_are(sq, roots, x), substeps=subs))
+                               V.roots_are(sq, roots, x), substeps=subs,
+                               walk=roots_walk(sq, x, roots)))
     good = [r for r in roots if sp.simplify(eq.lhs.subs(x, r) - eq.rhs.subs(x, r)) == 0]
     _check_step(sol, eq, x, roots)
     if len(good) != len(roots):
@@ -349,7 +352,8 @@ def solve_exponential(eq, x, problem):
     sol.steps.append(make_step("solve_exponent", "Solve for x.", new, "   or   ".join(f"{x} = {fmt(r)}" for r in roots),
                                V.roots_are(new, roots, x), substeps=subs or solve_case_subs(new, x, roots, subs) or
                                [sub(f"Solve this ordinary equation for {x} the usual way (undo each operation on both sides).",
-                                    fmt_latex(new))]))
+                                    fmt_latex(new))],
+                               walk=roots_walk(new, x, roots)))
     _check_step(sol, eq, x, roots)
     sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
     sol = _finish(sol, eq, x, roots)
@@ -467,7 +471,7 @@ def solve_polynomial(eq, x, problem):
         roots += r
         sol.steps.append(make_step("solve_case", why, e, "   or   ".join(f"{x} = {fmt(t)}" for t in r),
                                    V.roots_are(e, r, x), substeps=solve_case_subs(e, x, r, subs),
-                                   walk=isolate_walk(e, x, why)))
+                                   walk=isolate_walk(e, x, why) or roots_walk(e, x, r)))
     roots = sorted(set(roots), key=lambda r: (sp.im(sp.N(r)) != 0, sp.re(sp.N(r)), sp.im(sp.N(r))))
     _check_step(sol, eq, x, roots)
     sol = _finish(sol, eq, x, roots, how="complex")

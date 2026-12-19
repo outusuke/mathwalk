@@ -202,7 +202,7 @@ def _solve_linear_system(eqs, syms, problem, method=None):
                                _eq(v, expr.subs(u, sp.UnevaluatedExpr(uval))), _eq(v, vval),
                                V.lin_equiv([_eq(v, expr.subs(u, sp.UnevaluatedExpr(uval)))], [_eq(v, vval)], syms)
                                and (tv is None or vval == (tv[0] if v == x else tv[1])),
-                               substeps=plug_in_subs(v, expr, u, uval, vval)))
+                               substeps=plug_in_subs(v, expr, u, uval, vval), walk=walks.back_sub_walk(v, expr, u, uval, vval)))
     elif method == "cramer":
         _cramer_steps(sol, std, (a1, b1, c1), (a2, b2, c2), x, y, syms, tv)
     else:
@@ -254,7 +254,8 @@ def _solve_linear_system(eqs, syms, problem, method=None):
             sol.steps.append(_step("back_substitute", f"Substitute {fmt(o_var)} = {fmt(oval)} into equation 1.", std[0], back,
                                    V.lin_equiv([_eq(o_var, oval), std[0]], [_eq(o_var, oval), back], syms),
                                    substeps=[sub(f"We know {fmt(o_var)} = {fmt(oval)}. Replace {fmt(o_var)} by ({fmt(oval)}) in equation 1 "
-                                                f"(either equation works; we pick the first).", fmt_latex(back))]))
+                                                f"(either equation works; we pick the first).", fmt_latex(back))],
+                                   walk=walks.back_sub_eq_walk(std[0], o_var, oval, back)))
             eval_ = sp.simplify((c1 - oi * oval) / ei)
             sol.steps.append(_step("solve_one_variable", f"Solve for {fmt(e_var)}.", back, _eq(e_var, eval_),
                                    V.lin_equiv([back], [_eq(e_var, eval_)], syms)

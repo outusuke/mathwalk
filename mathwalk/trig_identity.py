@@ -6,6 +6,7 @@ from . import verify as V
 from .errors import SOFT_ERRORS
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from .teach import zero_product_subs
+from .walks import standard_walk
 
 _COS2 = [("1 − 2sin²x", lambda S, C: 1 - 2 * S ** 2),
          ("2cos²x − 1", lambda S, C: 2 * C ** 2 - 1),
@@ -118,7 +119,8 @@ def solve_trig_identity(eq, x, problem):
         sol.steps.append(make_step("move_to_one_side", "Move everything to the left side so the right side is 0.", cur, zero,
                                    sp.expand(cur.lhs - cur.rhs - Px) == 0,
                                    substeps=[sub("A product can only be solved when it equals 0, so first get 0 on the right (subtract the right side from both sides).",
-                                                 fmt_latex(zero))]))
+                                                 fmt_latex(zero))],
+                                   walk=standard_walk(cur.lhs, cur.rhs, zero.lhs)))
         cur = zero
     prod = sp.Mul(coef, *[b ** m for b, m in facs]).subs(back)
     if len(facs) == 1 and facs[0][1] == 1:

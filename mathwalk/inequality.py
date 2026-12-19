@@ -12,7 +12,7 @@ from .linear import divide_walk
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from . import verify as V
 from .parser import ParseError, parse
-from .walks import ineq_sign_walk, ineq_answer_frame, ineq_const_walk
+from .walks import ineq_sign_walk, ineq_answer_frame, ineq_const_walk, standard_walk
 from .walkthrough import tex_frame
 from .teach import factor_subs
 
@@ -252,7 +252,8 @@ def _solve_sign_table(l, op, r, x, truth, problem):
                                    substeps=[sub("We find where an expression is positive or negative, so we need it compared with 0. "
                                                  f"Subtract ({fmt(r)}) from both sides.",
                                                  rf"{fmt_latex(l)} - \left({fmt_latex(r)}\right) {_LATEX[op]} {fmt_latex(r)} - \left({fmt_latex(r)}\right)"),
-                                             sub("Combine like terms on the left. The right side is now 0.", fmt_latex(_rel(f, op, 0)))]))
+                                             sub("Combine like terms on the left. The right side is now 0.", fmt_latex(_rel(f, op, 0)))],
+                                   walk=standard_walk(l, r, f, _LATEX[op])))
     if den.has(x):
         # keep it uncancelled so the denominator zero stays visible
         fnum, fden = sp.factor(num), sp.factor(den)

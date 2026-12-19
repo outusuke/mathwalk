@@ -44,9 +44,9 @@ def _pair_table(prod: int, total: int):
     if hit is None:
         return None, ""
     shown = pairs[: pairs.index(hit) + 1][-8:]
-    rows = [rf"{p}\times {q} = {prod} & {p}+{q} = {p + q}\;{mark(p + q == total)}" if (p, q) != hit
-            else new(rf"{p}\times {q} = {prod}") + " & " + new(rf"{p}+{q} = {p + q}\;\checkmark") for p, q in shown]
-    return hit, r"\begin{array}{ll}" + r" \\ ".join(rows) + r"\end{array}"
+    row = lambda p, q: rf"{p}\times {q} \;\Rightarrow\; {p + q}\;{mark(p + q == total)}"
+    rows = [row(p, q) if (p, q) != hit else result(row(p, q)) for p, q in shown]
+    return hit, r"\begin{array}{l}" + r" \\ ".join(rows) + r"\end{array}"
 
 
 def quad_factor_walk(a, b, c, x, std, factored) -> list:
@@ -58,33 +58,48 @@ def quad_factor_walk(a, b, c, x, std, factored) -> list:
     if not hit:
         return []
     p, q = hit
-    fr = [tex_frame(f"{L(std)} = 0", "We want to write this quadratic as a product of two brackets."),
-          tex_frame(rf"a = {new(a)},\quad b = {new(b)},\quad c = {new(c)}",
+    fr = [board_frame(f"{L(std)} = 0", "We want to write this quadratic as a product of two brackets."),
+          board_frame(rf"a = {result(a)},\quad b = {result(b)},\quad c = {result(c)}",
                     "Compare with ax² + bx + c = 0 to read off a, b and c."),
-          tex_frame(table, f"Find two numbers that multiply to {'c' if a == 1 else 'a·c'} = {prod} and add to b = {b}. "
+          board_frame(table, f"Find two numbers that multiply to {'c' if a == 1 else 'a·c'} = {prod} and add to b = {b}. "
                            f"Try the pairs of factors of {prod}.")]
     if a == 1:
-        fr.append(tex_frame(rf"{L(std)} = {L(sp.Mul(x + p, x + q, evaluate=False))}",
+        fr.append(board_frame(rf"{L(std)} = {result(L(sp.Mul(x + p, x + q, evaluate=False)))}",
                             f"The numbers are {p} and {q}, so the brackets are (x {'+' if p >= 0 else '−'} {abs(p)}) "
                             f"and (x {'+' if q >= 0 else '−'} {abs(q)})."))
     else:
         g1, g2 = sp.factor_terms(a * x**2 + p * x), sp.factor_terms(q * x + c)
-        fr.append(tex_frame(rf"{L(a * x**2)} {new(f'{p:+d}x {q:+d}x')} {c:+d}",
+        fr.append(board_frame(rf"{L(a * x**2)} {result(f'{p:+d}x {q:+d}x')} {c:+d}",
                             f"Split the middle term: {b}x = {p}x + {q}x."))
-        fr.append(tex_frame(rf"{L(g1)} + {par(g2) if g2.is_Add else L(g2)}",
+        fr.append(board_frame(rf"{L(g1)} + {par(g2) if g2.is_Add else L(g2)}",
                             "Factor each pair of terms. Both now contain the same bracket."))
-        fr.append(tex_frame(rf"{L(std)} = {L(factored)}", "Factor out the common bracket."))
+        fr.append(board_frame(rf"{L(std)} = {result(L(factored))}", "Factor out the common bracket."))
     return fr
 
 
-def quad_standard_walk(eq, std) -> list:
-    if eq.rhs == 0:
-        return [board_frame(f"{L(eq.lhs)} = 0", "Expand and combine like terms."), board_frame(f"{result(L(std))} = 0", "Now the left side is in standard form.")]
-    neg = eq.rhs.could_extract_minus_sign()
-    k = -eq.rhs if neg else eq.rhs
-    return balance_walk(f"{L(eq.lhs)} = {L(eq.rhs)}", L(eq.lhs), L(eq.rhs), "+" if neg else "-", paren(L(k), k.is_Add),
-                        L(std), "0", "Move every term to one side so the equation equals 0.",
-                        "The right side cancels to 0, and the left side is expanded and combined.", green="l")
+def standard_walk(lhs, rhs, std, rel="=") -> list:
+    if rhs == 0:
+        return [board_frame(f"{L(lhs)} {rel} 0", "Expand and combine like terms."),
+                board_frame(f"{result(L(std))} {rel} 0", "Now the left side is in standard form.")]
+    neg = rhs.could_extract_minus_sign()
+    k = -rhs if neg else rhs
+    return balance_walk(f"{L(lhs)} {rel} {L(rhs)}", L(lhs), L(rhs), "+" if neg else "-", paren(L(k), k.is_Add), L(std), "0",
+                        "Move every term to one side so the other side is 0.",
+                        "The right side cancels to 0, and the left side is expanded and combined.", rel=rel, green="l")
+
+
+def back_sub_walk(v, expr, u, uval, vval) -> list:
+    put = L(expr, symbol_names={u: move(par(uval))})
+    return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),
+            board_frame(f"{L(v)} = {put}", f"Write {uval} in place of {u}."),
+            board_frame(f"{L(v)} = {result(L(vval))}", "Work it out.")]
+
+
+def back_sub_eq_walk(eq, var, val, back) -> list:
+    put = L(eq.lhs, symbol_names={var: move(par(val))})
+    return [board_frame(f"{L(eq.lhs)} = {L(eq.rhs)}", f"Put {var} = {val} into this equation."),
+            board_frame(f"{put} = {L(eq.rhs)}", f"Write {val} in place of {var}."),
+            board_frame(f"{result(L(back.lhs))} = {L(back.rhs)}", "Work out the left side.")]
 
 
 def quad_disc_walk(a, b, c, D) -> list:

@@ -7,7 +7,7 @@ from . import verify as V
 from .inequality import _FLIP, _LATEX, _OPS, _finish, _rel, R, set_ineq_text
 from .models import Solution, Step, fmt, fmt_latex, sub
 from .quadratic import _abc_substeps, _disc_substeps
-from .walks import ineq_answer_frame
+from .walks import ineq_answer_frame, standard_walk
 from .walkthrough import tex_frame
 
 METHODS = (("sign_table", "Using a sign table"), ("parabola", "Using the parabola graph"),
@@ -33,7 +33,8 @@ def _move_step(sol, l, op, r, x, f, truth):
     if fmt(cur) != fmt(std):
         sol.steps.append(_mk("move_to_one_side", "Move everything to the left so the other side is 0.", cur, std,
                              V.same_set(sp.solveset(_OPS[op](f, 0), x, R), truth),
-                             [sub(f"Subtract ({fmt(r)}) from both sides and combine like terms.")]))
+                             [sub(f"Subtract ({fmt(r)}) from both sides and combine like terms.")],
+                             walk=standard_walk(l, r, f, _LATEX[op])))
     return std
 
 

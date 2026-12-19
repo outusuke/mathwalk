@@ -37,16 +37,16 @@ def _outro(bl, al, text="So we get:"):
 
 
 def direct_walk(cur, x, a, v, bl, al, why):
-    sh = L(cur, symbol_names={x: new(par(a))})
-    return [_intro(bl, why), tex_frame(sh, f"Write {a} in place of {x}."), tex_frame(rf"{L(v)}", "Work it out.")]
+    sh = L(cur, symbol_names={x: move(par(a))})
+    return [board_frame(bl, why), board_frame(sh, f"Write {a} in place of {x}."), board_frame(result(L(v)), "Work it out.")]
 
 
 def zero_zero_walk(num, den, x, a, bl, why):
     nv, dv = sp.simplify(num.subs(x, a)), sp.simplify(den.subs(x, a))
-    return [_intro(bl, why),
-            tex_frame(rf"\text{{top: }}{L(num, symbol_names={x: par(a)})} = {new(L(nv))}", f"Put {x} = {a} in the top."),
-            tex_frame(rf"\text{{bottom: }}{L(den, symbol_names={x: par(a)})} = {new(L(dv))}", f"Put {x} = {a} in the bottom."),
-            tex_frame(rf"\frac{{{L(nv)}}}{{{L(dv)}}}", "0/0 has no value. It tells us to simplify first, not that the limit fails.")]
+    return [board_frame(bl, why),
+            board_frame(rf"\text{{top: }}{L(num, symbol_names={x: move(par(a))})} = {result(L(nv))}", f"Put {x} = {a} in the top."),
+            board_frame(rf"\text{{bottom: }}{L(den, symbol_names={x: move(par(a))})} = {result(L(dv))}", f"Put {x} = {a} in the bottom."),
+            board_frame(result(rf"\frac{{{L(nv)}}}{{{L(dv)}}}"), "0/0 has no value. It tells us to simplify first, not that the limit fails.")]
 
 
 def cancel_lines(num, den, x):

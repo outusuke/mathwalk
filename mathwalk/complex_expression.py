@@ -4,6 +4,7 @@ import sympy as sp
 
 from .models import Ratio, Solution, Step, fmt, fmt_latex, make_step
 from .parser import i_as_unit, normalize, parse
+from .walks import i_squared_walk
 
 _I = sp.Symbol("i")
 
@@ -20,10 +21,10 @@ def _shown(x):
     return x if isinstance(x, tuple) else (fmt(x), fmt_latex(x))
 
 
-def _step(rule, explain, before, after, ok):
+def _step(rule, explain, before, after, ok, walk=None):
     """A step whose before and after are expressions or ready-made (text, latex) pairs."""
     (bt, bl), (at, al) = _shown(before), _shown(after)
-    return Step(rule, explain, bt, at, bl, al, ok)
+    return Step(rule, explain, bt, at, bl, al, ok, walk=walk or [])
 
 
 def _bracketed(e):
@@ -87,7 +88,8 @@ def solve_complex_expression(text, problem):
         sol.steps.append(_step("expand", "Expand the top and the bottom.", before, Ratio(n, d), _same(typed, n / d)))
         parts = sp.expand_complex(_value(n / d))
         sol.steps.append(_step("simplify", "Use i² = −1, then divide each part by the bottom.", Ratio(n, d), parts,
-                               _same(n / d, parts)))
+                               _same(n / d, parts),
+                               walk=i_squared_walk(fmt_latex(Ratio(n, d)), n, d, fmt_latex(parts))))
         cur = parts
     else:
         nxt = sp.expand(cur)
@@ -96,7 +98,8 @@ def solve_complex_expression(text, problem):
             cur = nxt
         if cur.has(_I) and sp.Poly(cur, _I).degree() > 1:
             sol.steps.append(make_step("simplify", "Use i² = −1, then add the real parts and the imaginary parts.",
-                                       cur, final, _same(cur, final)))
+                                       cur, final, _same(cur, final),
+                                       walk=i_squared_walk(fmt_latex(cur), cur, None, fmt_latex(final))))
             cur = final
     if not sol.steps:
         return None

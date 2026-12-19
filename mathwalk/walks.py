@@ -468,3 +468,23 @@ def ineq_const_walk(lead_latex, op, x, val, sg, keep) -> list:
             numline_frame([], one("+" if sg > 0 else "−", "good" if keep else "bad", None),
                           f"The expression is {word} everywhere, so the inequality is true for "
                           f"{'every real number' if keep else 'no real number'}.")]
+
+
+def i_squared_walk(before_tex, top, bottom, after_tex):
+    """Put -1 (red) in place of each power of i, then the tidied result (green). bottom is None for a plain sum."""
+    unit = sp.Symbol("i")
+    names = {}
+
+    def swap(e):
+        v = [1, unit, -1, -unit][int(e.exp) % 4]
+        s = sp.Symbol(f"_p{len(names)}")
+        names[s] = move(paren(L(v)))
+        return s
+
+    def sub(e):
+        return L(e.replace(lambda t: t.is_Pow and t.base == unit and t.exp.is_Integer and t.exp > 1, swap), symbol_names=names)
+
+    shown = sub(top) if bottom is None else rf"\dfrac{{{sub(top)}}}{{{sub(bottom)}}}"
+    return [board_frame(before_tex, "Start from this."),
+            board_frame(shown, "Every i² is −1, every i³ is −i."),
+            board_frame(result(after_tex), "Collect the parts.")]

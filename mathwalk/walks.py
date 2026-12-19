@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sympy as sp
 
-from .walkthrough import board_frame, check_board, move, result, strike, tex_frame
+from .walkthrough import balance_walk, board_frame, check_board, move, paren, result, strike, tex_frame
 
 L = sp.latex
 
@@ -75,6 +75,16 @@ def quad_factor_walk(a, b, c, x, std, factored) -> list:
                             "Factor each pair of terms. Both now contain the same bracket."))
         fr.append(tex_frame(rf"{L(std)} = {L(factored)}", "Factor out the common bracket."))
     return fr
+
+
+def quad_standard_walk(eq, std) -> list:
+    if eq.rhs == 0:
+        return [board_frame(f"{L(eq.lhs)} = 0", "Expand and combine like terms."), board_frame(f"{result(L(std))} = 0", "Now the left side is in standard form.")]
+    neg = eq.rhs.could_extract_minus_sign()
+    k = -eq.rhs if neg else eq.rhs
+    return balance_walk(f"{L(eq.lhs)} = {L(eq.rhs)}", L(eq.lhs), L(eq.rhs), "+" if neg else "-", paren(L(k), k.is_Add),
+                        L(std), "0", "Move every term to one side so the equation equals 0.",
+                        "The right side cancels to 0, and the left side is expanded and combined.", green="l")
 
 
 def quad_disc_walk(a, b, c, D) -> list:

@@ -318,6 +318,7 @@ def _solve_by(method, eq, x, problem):
     std = sp.expand(eq.lhs - eq.rhs)
     if not (eq.lhs == std and eq.rhs == 0):
         run.push("standard_form", "Move every term to one side so the equation equals 0.", _eq(std, sp.S.Zero),
+                 walk=walks.quad_standard_walk(eq, std),
                  substeps=[sub(f"Subtract ({fmt(eq.rhs)}) from both sides and combine like terms.")
                            if eq.rhs != 0 else sub("Expand and combine like terms.")])
     a, b, c = sp.Poly(std, x).all_coeffs()

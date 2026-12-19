@@ -7,8 +7,8 @@ from . import verify as V
 from .inequality import _FLIP, _LATEX, _OPS, _finish, _rel, R, set_ineq_text
 from .models import Solution, Step, fmt, fmt_latex, sub
 from .quadratic import _abc_substeps, _disc_substeps
-from .walks import ineq_answer_frame, standard_walk
-from .walkthrough import board_frame, result as green, tex_frame
+from .walks import ineq_answer_frame, ineq_shift_walk, ineq_square_walk, standard_walk
+from .walkthrough import balance_walk, board_frame, result as green, tex_frame
 
 METHODS = (("sign_table", "Using a sign table"), ("parabola", "Using the parabola graph"),
            ("square", "By completing the square"))
@@ -97,7 +97,10 @@ def _square(l, op, r, x, truth, problem, f, a, b, c):
         if a < 0:
             why += " Dividing by a negative number flips the inequality sign."
             subs.append(sub(f"{fmt(a)} is negative, so '{op}' becomes '{op2}'.", rf"{_LATEX[op]} \;\to\; {_LATEX[op2]}"))
-        sol.steps.append(_mk("divide_both_sides", why, cur, new, same(_OPS[op2](x**2 + p*x + q, 0)), subs))
+        sol.steps.append(_mk("divide_both_sides", why, cur, new, same(_OPS[op2](x**2 + p*x + q, 0)), subs,
+                             walk=balance_walk(fmt_latex(cur), sp.latex(cur.lhs), sp.latex(cur.rhs), "/", sp.latex(a), fmt_latex(new.lhs),
+                                               "0", why, "Every term is divided by the number.", rel=_LATEX[op],
+                                               rel_after=_LATEX[op2] if a < 0 else None, green="l")))
         cur = new
     half = sp.simplify(p / 2)
     m = sp.simplify(half**2 - q)
@@ -107,14 +110,18 @@ def _square(l, op, r, x, truth, problem, f, a, b, c):
         sol.steps.append(_mk("complete_square", f"Complete the square: add and subtract (p/2)² = ({fmt(half)})² = {fmt(half**2)}.", cur, new,
                              sp.expand(base**2 - m - (x**2 + p*x + q)) == 0 and same(_OPS[op2](base**2 - m, 0)),
                              [sub("Half of the x coefficient, squared, completes the square."),
-                              sub(f"{fmt(x**2 + p*x + q)} = ({fmt(base)})² − {fmt(m)}.")]))
+                              sub(f"{fmt(x**2 + p*x + q)} = ({fmt(base)})² − {fmt(m)}.")],
+                             walk=ineq_square_walk(cur, x, p, q, new, _LATEX[op2], half)))
         cur = new
     sq = sp.Pow(base, 2, evaluate=False)
     new = _rel(sq, op2, m)
     if fmt(new) != fmt(cur):
         sol.steps.append(_mk("move_constant", (f"Move the constant to the right side: add {fmt(m)} to both sides." if m > 0 else
                               f"Move the constant to the right side: subtract {fmt(-m)} from both sides."), cur, new,
-                             same(_OPS[op2](base**2, m)), [sub("Now a square is compared with a number.")]))
+                             same(_OPS[op2](base**2, m)), [sub("Now a square is compared with a number.")],
+                             walk=balance_walk(fmt_latex(cur), sp.latex(cur.lhs), "0", "+" if m > 0 else "-", sp.latex(abs(m)), sp.latex(sq),
+                                               sp.latex(m), f"Move the constant to the right side.", "The constant cancels on the left and moves to the right.",
+                                               rel=_LATEX[op2], green="r")))
         cur = new
     closed, greater = op2 in ("<=", ">="), op2 in (">", ">=")
     if m > 0:
@@ -140,7 +147,9 @@ def _square(l, op, r, x, truth, problem, f, a, b, c):
         result = pieces
         if half != 0:
             sol.steps.append(_mk("solve_for_x", f"Subtract {fmt(half)} from every part to get x." if half > 0 else f"Add {fmt(-half)} to every part to get x.",
-                                 split, _ineq(result, x), V.same_set(result, truth)))
+                                 split, _ineq(result, x), V.same_set(result, truth),
+                                 walk=ineq_shift_walk(split[1], base, half, s, _LATEX[lo_op] if greater else _LATEX[op2],
+                                                      _LATEX[hi_op] if greater else _LATEX[op2], greater, _ineq(result, x)[1])))
     else:
         if m < 0:
             result = R if greater else sp.S.EmptySet

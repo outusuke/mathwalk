@@ -145,6 +145,27 @@ def split_abs_walk(cur, inner, v, cases) -> list:
     return out + [board_frame(_or([result(sp.latex(c)) for c in cases]), "Split into two equations." if v != 0 else "One equation.")]
 
 
+def ineq_square_walk(cur, x, p, q, new, rel, half) -> list:
+    h2 = L(half**2)
+    pair = move(rf"+ {h2}") + move(rf"- {h2}")
+    tail = "" if q == 0 else (f" + {L(q)}" if q > 0 else f" - {L(-q)}")
+    return [board_frame(f"{L(cur.lhs)} {rel} 0", "Complete the square."),
+            board_frame(f"{L(x**2 + p*x)} {pair}{tail} {rel} 0", "Add and subtract the same number, so nothing changes."),
+            board_frame(f"{result(L(new.lhs))} {rel} 0", "The first three terms are the square of a bracket.")]
+
+
+def ineq_shift_walk(split_tex, base, half, s, rel_lo, rel_hi, greater, final_tex) -> list:
+    m = move(rf"-\,{L(half)}" if half > 0 else rf"+\,{L(-half)}")
+    b = L(base)
+    if greater:
+        both = f"{b} {m} {rel_lo} {L(-s)} {m}{OR}{b} {m} {rel_hi} {L(s)} {m}"
+    else:
+        both = f"{L(-s)} {m} {rel_lo} {b} {m} {rel_hi} {L(s)} {m}"
+    return [board_frame(split_tex, "Get x alone."),
+            board_frame(both, "Do the same to every part so the inequality stays balanced."),
+            board_frame(result(final_tex.replace(" and ", r" \;\text{and}\; ")), "Now x is alone.")]
+
+
 def back_sub_walk(v, expr, u, uval, vval) -> list:
     put = L(expr, symbol_names={u: move(par(uval))})
     return [board_frame(f"{L(v)} = {L(expr)}", f"Put {u} = {uval} back in."),
@@ -173,6 +194,9 @@ def quad_formula_walk(a, b, c, D) -> list:
     return [board_frame(r"x = \dfrac{-b \pm \sqrt{D}}{2a}", "The quadratic formula, where D = b² − 4ac."),
             board_frame(put(move), "Put b, D and a in place of the letters."),
             board_frame(put(result), "Every letter now has its number.")]
+
+
+OR = r"\quad\text{or}\quad "
 
 
 def _or(parts) -> str:

@@ -4,7 +4,7 @@ import sympy as sp
 
 from .models import Ratio, Solution, Step, fmt, fmt_latex, make_step
 from .parser import i_as_unit, normalize, parse
-from .walks import i_squared_walk
+from .walks import conjugate_walk, i_squared_walk
 
 _I = sp.Symbol("i")
 
@@ -83,7 +83,9 @@ def solve_complex_expression(text, problem):
             conj = _conjugate(bottom)
             before = _over_conjugate(top, bottom, conj)
             sol.steps.append(_step("conjugate", "Multiply the top and the bottom by the conjugate of the bottom, "
-                                   "so the bottom has no i left.", shown, before, _same(typed, top * conj / (bottom * conj))))
+                                   "so the bottom has no i left.", shown, before, _same(typed, top * conj / (bottom * conj)),
+                                   walk=conjugate_walk(fmt_latex(shown), _bracketed(top)[1], _bracketed(bottom)[1],
+                                                       rf"\left({fmt_latex(conj)}\right)")))
             n, d = sp.expand(top * conj), sp.expand(bottom * conj)
         sol.steps.append(_step("expand", "Expand the top and the bottom.", before, Ratio(n, d), _same(typed, n / d)))
         parts = sp.expand_complex(_value(n / d))

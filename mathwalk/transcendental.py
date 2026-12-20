@@ -7,6 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
+from .linear import isolate_walk
 from .walks import approx_check_walk, combine_logs_walk, domain_walk, exponentiate_walk, keep_walk, let_walk, roots_walk
 from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
@@ -66,7 +67,8 @@ def solve_trig(eq, x, problem):
     if sp.simplify(sp.expand(eq.lhs - eq.rhs) - (t - c)) != 0 or fmt(cur) != fmt(iso):
         # lhs - rhs must be a nonzero multiple of (trig - c)
         iso_ok = coef != 0 and sp.simplify(sp.expand(eq.lhs - eq.rhs) - coef * (t - c)) == 0
-        sol.steps.append(make_step("isolate_trig", f"Get {name}({fmt(arg)}) by itself.", cur, iso, iso_ok))
+        sol.steps.append(make_step("isolate_trig", f"Get {name}({fmt(arg)}) by itself.", cur, iso, iso_ok,
+                                   walk=isolate_walk(cur, t, f"Get {name}({fmt(arg)}) by itself.") or None))
     if name != "tan" and (c > 1 or c < -1):
         sol.steps.append(make_step("out_of_range", f"{name} only takes values between −1 and 1, and {fmt(c)} is outside that range.",
                                    iso, "no solution", V.has_no_solution(iso, x, R),
@@ -405,7 +407,8 @@ def solve_log(eq, x, problem):
     if not (cur.lhs == x and not cur.rhs.has(x)):
         sol.steps.append(make_step("solve_algebraic", "Solve the resulting equation.", cur,
                                    "   or   ".join(f"{x} = {fmt(r)}" for r in cands) or "no candidates",
-                                   V.roots_are(cur, cands, x), substeps=subs2))
+                                   V.roots_are(cur, cands, x), substeps=subs2,
+                                   walk=roots_walk(cur, x, cands) if cands else None))
     good = [r for r in cands if r.is_real and all(V.exact_sign(a.subs(x, r)) == 1 for a in args)]
     bad = [r for r in cands if r not in good]
     if bad:

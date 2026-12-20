@@ -559,3 +559,10 @@ def pair_check_walk(eqs, syms, pairs):
         who = ", ".join(f"{s} = {v}" for s, v in zip(syms, m))
         out += [board_frame(_stack(put), f"Put {who} into both equations."), board_frame(_stack(done), "Both sides match.")]
     return out
+
+
+def conjugate_walk(before_tex, top, bottom, conj):
+    """Multiply top and bottom by the conjugate (red). top, bottom and conj are LaTeX, brackets included."""
+    times = move(rf"\cdot {conj}")
+    return [board_frame(before_tex, "Start from this."),
+            board_frame(rf"\dfrac{{{top}\,{times}}}{{{bottom}\,{times}}}", "Multiply the top and the bottom by the same thing: the conjugate of the bottom.")]

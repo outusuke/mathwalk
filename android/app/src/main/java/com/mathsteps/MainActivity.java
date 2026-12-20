@@ -1,6 +1,7 @@
 package com.mathsteps;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -39,6 +40,9 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        if (Build.VERSION.SDK_INT >= 29) {
+            settings.setForceDark(WebSettings.FORCE_DARK_AUTO);   // lets the page's own dark colours follow the phone
+        }
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
         web.loadUrl("http://127.0.0.1:" + port + "/");

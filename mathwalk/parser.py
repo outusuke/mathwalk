@@ -113,6 +113,19 @@ def _reject_words(src: str) -> None:
                              "variables and functions such as sin(x). Write a product of letters with *, e.g. a*b*c*d.")
 
 
+def _unreadable(text: str) -> str:
+    """A plain-language reason for input sympy cannot read, instead of Python's own syntax error."""
+    t = text.strip()
+    if not t:
+        return ("Part of the input is empty. Type something on both sides of the sign, "
+                "or after d/dx or integrate, like x=3 or d/dx x^2.")
+    if t.count("(") != t.count(")"):
+        return f"The brackets in {text!r} do not match. Check that every ( has a ) to close it."
+    if t[-1] in "+-*/^=<>,":
+        return f"{text!r} looks unfinished: it ends with {t[-1]!r}. Add what comes next."
+    return f"Could not read {text!r} as maths. Check for a missing operator, number or bracket."
+
+
 def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
     src = normalize(text)
     _reject_words(src)
@@ -126,7 +139,7 @@ def parse(text: str, evaluate: bool = True, exact: bool = False) -> sp.Basic:
         out = parse_expr(src, transformations=_T_EXACT if exact else _T, evaluate=evaluate,
                          global_dict=names, local_dict={"e": sp.E})
     except Exception as exc:  # SyntaxError, TokenError, TypeError...
-        raise ParseError(f"Could not parse {text!r}: {exc}") from exc
+        raise ParseError(_unreadable(text)) from exc
     if isinstance(out, (tuple, sp.Tuple)):
         raise ParseError(f"Could not parse {text!r}: write decimals with a point (2.5), not a comma")
     if _UNIT_I.get():

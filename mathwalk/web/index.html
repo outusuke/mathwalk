@@ -587,6 +587,11 @@ function render(all, pick){
       w.className = d.check === "sampled" ? "note warn" : "note err";
       w.textContent = d.check === "sampled" ? "Checked at test points only. The answer held on every number tried, but this is not a proof."
                                             : "Warning: at least one step was not checked."; a.appendChild(w); }
+    if(!cards.length && (d.type === "simplify_expression" || d.type === "arithmetic")){
+      const n = document.createElement("div"); n.className = "note";
+      n.textContent = d.type === "arithmetic" ? "Nothing to calculate: this is already a single number."
+                                              : "Nothing to simplify: this is already as simple as it gets. To solve for x, write an equation, like 2x+3=11.";
+      a.appendChild(n); }
     const im = document.createElement("button"); im.className = "shareimg"; im.textContent = "Share solution as image";
     im.onclick = () => shareSolution(im, d.problem || $("q").value);
     a.appendChild(im);

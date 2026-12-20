@@ -9,6 +9,7 @@ import sympy as sp
 from .errors import SOFT_ERRORS
 from .models import Solution, fmt, fmt_latex, make_step
 from . import verify as V
+from .walks import standard_walk
 
 LIMIT = 50          # roots are searched for between -LIMIT and LIMIT
 GRID = 4000
@@ -135,7 +136,8 @@ def solve_numeric(eq, x, problem):
 
     sol = Solution(problem=problem, type="equation_numeric", detailed=True)
     sol.steps.append(make_step("move_to_one_side", "Move everything to one side.", eq,
-                               sp.Eq(f, 0, evaluate=False), V.is_zero(f - (eq.lhs - eq.rhs))))
+                               sp.Eq(f, 0, evaluate=False), V.is_zero(f - (eq.lhs - eq.rhs)),
+                               walk=standard_walk(eq.lhs, eq.rhs, f)))
     if mono:
         sol.steps.append(make_step("monotone", "The slope of this expression never changes sign, so it can be zero at most once.",
                                    sp.Eq(f, 0, evaluate=False), "at most one solution", mono))

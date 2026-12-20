@@ -126,4 +126,4 @@ To add a problem type, write a module with `solve_xxx(...) -> Solution` that pus
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). The bundled KaTeX in `mathwalk/web/vendor/katex` is MIT-licensed and keeps its own license file.
+GPL-3.0-or-later. See [LICENSE](LICENSE). The bundled KaTeX in `mathwalk/web/vendor/katex` and html2canvas in `mathwalk/web/vendor/html2canvas` are MIT-licensed and keep their own license files.

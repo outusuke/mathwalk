@@ -7,6 +7,11 @@
         android:label="MathWalk"
         android:networkSecurityConfig="@xml/network_security"
         android:theme="@style/AppTheme">
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="com.mathsteps.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

@@ -29,7 +29,7 @@ math-field:focus-within{outline:2px solid var(--accent);outline-offset:-1px}
 .modebar{display:flex;justify-content:flex-end;margin:0 0 8px}
 .mode{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem}
 .live{margin:10px 2px 0;min-height:1.9em;overflow-x:auto;overflow-y:hidden;padding-bottom:.3em;color:var(--text);font-size:1.15rem}
-.share{display:block;background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
+.share,.shareimg{display:block;background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-size:.85rem;margin-top:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
 .step .n{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
 .step .why{margin:4px 0 8px}
@@ -500,6 +500,45 @@ function board(frames){
   return b;
 }
 // a board line that is too wide for the screen is scaled down, never scrolled
+function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+// html2canvas cannot read color(srgb …), which is what color-mix() resolves to, so such colours are rewritten as rgba()
+function flattenColors(root){
+  const px = document.createElement("canvas").getContext("2d", {willReadFrequently: true}), props = ["color", "backgroundColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor", "textDecorationColor"];
+  root.querySelectorAll("*").forEach(e => { const cs = getComputedStyle(e);
+    props.forEach(k => { const v = cs[k]; if(v && v.startsWith("color(")){
+      px.clearRect(0, 0, 1, 1); px.fillStyle = v; px.fillRect(0, 0, 1, 1); const [r, g, b, al] = px.getImageData(0, 0, 1, 1).data;
+      e.style[k] = `rgba(${r},${g},${b},${(al / 255).toFixed(3)})`; } }); });
+}
+async function solutionImage(problem){
+  if(!window.html2canvas) await loadScript("/vendor/html2canvas/html2canvas.min.js");
+  const bg = getComputedStyle(document.body).backgroundColor, box = document.createElement("div"), head = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-10000px;top:0;width:560px;padding:16px;box-sizing:border-box;background:" + bg;
+  head.style.cssText = "font-weight:700;font-size:1.05rem;margin-bottom:10px"; head.textContent = "MathWalk: " + problem;
+  const body = $("out").cloneNode(true);
+  body.querySelectorAll("button").forEach(e => e.remove());
+  body.querySelectorAll("[hidden]").forEach(e => e.hidden = false);
+  body.querySelectorAll(".bmath, .math, .ans").forEach(e => e.style.fontSize = "");
+  box.append(head, body); document.body.appendChild(box); fitBoards(); flattenColors(box);
+  try { const c = await html2canvas(box, {backgroundColor: bg, scale: 2, logging: false});
+        return await new Promise(r => c.toBlob(r, "image/png")); }
+  finally { box.remove(); }
+}
+async function shareSolution(btn, problem){
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Making the image…";
+  try {
+    const blob = await solutionImage(problem);
+    if(window.MathWalkApp){
+      const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
+      MathWalkApp.shareImage(b64);
+    } else {
+      const file = new File([blob], "mathwalk-solution.png", {type: "image/png"});
+      if(navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: "MathWalk"});
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    }
+    btn.textContent = label;
+  } catch(e){ btn.textContent = e && e.name === "AbortError" ? label : "Could not make the image"; }
+  btn.disabled = false;
+}
 function fitBoards(){
   document.querySelectorAll(".bmath, .math, .ans").forEach(m => { m.style.fontSize = ""; let k = 1;
     while(m.clientWidth && m.scrollWidth > m.clientWidth && k > .55) m.style.fontSize = (k *= .94) + "em"; });
@@ -548,10 +587,16 @@ function render(all, pick){
       w.className = d.check === "sampled" ? "note warn" : "note err";
       w.textContent = d.check === "sampled" ? "Checked at test points only. The answer held on every number tried, but this is not a proof."
                                             : "Warning: at least one step was not checked."; a.appendChild(w); }
-    const sh = document.createElement("button"); sh.className = "share"; sh.textContent = "Copy link to this solution";
-    sh.onclick = async () => { try{ await navigator.clipboard.writeText(location.href); sh.textContent = "Link copied ✓"; }
-                               catch(_){ sh.textContent = "Copy the address bar instead"; } };
-    a.appendChild(sh); out.appendChild(a);
+    const im = document.createElement("button"); im.className = "shareimg"; im.textContent = "Share solution as image";
+    im.onclick = () => shareSolution(im, d.problem || $("q").value);
+    a.appendChild(im);
+    if(!window.MathWalkApp){      // a link to a page on the phone itself is no use inside the Android app
+      const sh = document.createElement("button"); sh.className = "share"; sh.textContent = "Copy link to this solution";
+      sh.onclick = async () => { try{ await navigator.clipboard.writeText(location.href); sh.textContent = "Link copied ✓"; }
+                                 catch(_){ sh.textContent = "Copy the address bar instead"; } };
+      a.appendChild(sh);
+    }
+    out.appendChild(a);
     const paintAll = () => { cards.forEach(paintPreview); paintPreview(a); }; paintAll();
     if(cards.length){
       let shown = 1;

@@ -19,7 +19,7 @@ dependencies = ["sympy>=1.12"]
 [tool.setuptools.packages.find]
 include = ["mathwalk*"]
 [tool.setuptools.package-data]
-mathwalk = ["web/*", "web/vendor/katex/*", "web/vendor/katex/fonts/*"]
+mathwalk = ["web/*", "web/vendor/katex/*", "web/vendor/katex/fonts/*", "web/vendor/html2canvas/*"]
 TOML
 
 cp -r "$here/recipe" "$work/recipe"

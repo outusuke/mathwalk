@@ -5,8 +5,8 @@ import sympy as sp
 
 from . import verify as V
 from .advanced import _check_step, _closed_form_roots, _eq, _finish, _inner
-from .models import Solution, fmt, make_step, sub
-from .walks import put_back_walk, roots_walk
+from .models import Solution, fmt, fmt_latex, make_step, sub
+from .walks import let_walk, put_back_walk, roots_walk
 
 
 def disguised_quadratic(poly, x):
@@ -43,7 +43,8 @@ def solve_by_substitution(eq, x, problem):
         f"Let {u} = {fmt(xk)} to get a quadratic equation in {u}.", cur, quad,
         sp.expand((a * u**2 + b * u + c).subs(u, xk) - poly) == 0,
         substeps=[sub(f"Let {u} = {fmt(xk)}.", rf"{u} = {sp.latex(xk)}"),
-                  sub(f"Then x^{2*k} = ({fmt(xk)})² = {u}².", rf"x^{{{2*k}}} = \left({sp.latex(xk)}\right)^2 = {u}^2")]))
+                  sub(f"Then x^{2*k} = ({fmt(xk)})² = {u}².", rf"x^{{{2*k}}} = \left({sp.latex(xk)}\right)^2 = {u}^2")],
+        walk=let_walk(fmt_latex(cur), u, xk, fmt_latex(quad))))
     us, subs = _inner(quad, u)
     sol.steps.append(make_step("solve_u", f"Solve the quadratic equation for {u}.", quad,
                                [_eq(u, r) for r in us] or "no solutions", V.roots_are(quad, us, u), substeps=subs,

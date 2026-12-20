@@ -39,4 +39,4 @@ def test_android_entry_point_serves_the_page(monkeypatch):
     port = mod.start()
     assert mod.start() == port
     assert urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=3).read().strip() == b"ok"
-    assert b"MathSteps" in urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3).read()
+    assert b"MathWalk" in urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3).read()

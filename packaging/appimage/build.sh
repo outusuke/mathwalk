@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build MathSteps-x86_64.AppImage. Needs Python 3.9+ and internet. Run from anywhere.
+# Build MathWalk-x86_64.AppImage. Needs Python 3.9+ and internet. Run from anywhere.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -28,5 +28,5 @@ printf '%s\nPySide6-Essentials\nPySide6-Addons\n' "$work/src" > "$work/recipe/re
 python3 -m venv "$work/venv"
 "$work/venv/bin/pip" install -q python-appimage
 (cd "$work" && "$work/venv/bin/python-appimage" build app -p "${PYTHON_VERSION:-3.12}" recipe)
-mv "$work"/*.AppImage "$here/MathSteps-x86_64.AppImage"
-echo "Built $here/MathSteps-x86_64.AppImage"
+mv "$work"/*.AppImage "$here/MathWalk-x86_64.AppImage"
+echo "Built $here/MathWalk-x86_64.AppImage"

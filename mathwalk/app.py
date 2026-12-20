@@ -17,7 +17,7 @@ def _show_window(url: str) -> bool:
         return False
     app = QApplication(sys.argv[:1])
     view = QWebEngineView()
-    view.setWindowTitle("MathSteps")
+    view.setWindowTitle("MathWalk")
     view.resize(1000, 800)
     view.load(QUrl(url))
     view.show()
@@ -26,7 +26,7 @@ def _show_window(url: str) -> bool:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="mathwalk-app", description="Open MathSteps in its own window")
+    ap = argparse.ArgumentParser(prog="mathwalk-app", description="Open MathWalk in its own window")
     ap.add_argument("--port", type=int, default=0, help="port to use (default: any free port)")
     ap.add_argument("--no-browser", action="store_true", help="only print the address")
     ap.add_argument("--browser", action="store_true", help="use the web browser instead of a window")
@@ -37,7 +37,7 @@ def main() -> None:
         forkserver.ensure_running()
     httpd = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     url = f"http://127.0.0.1:{httpd.server_address[1]}"
-    print(f"MathSteps is running at {url}  (press Ctrl+C to stop)", flush=True)
+    print(f"MathWalk is running at {url}  (press Ctrl+C to stop)", flush=True)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     if not (a.no_browser or a.browser) and _show_window(url):
         httpd.shutdown()

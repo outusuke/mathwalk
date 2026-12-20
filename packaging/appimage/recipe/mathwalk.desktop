@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=MathSteps
+Name=MathWalk
 Comment=Step-by-step math solver
-Exec=mathsteps
-Icon=mathsteps
+Exec=mathwalk
+Icon=mathwalk
 Categories=Education;Science;Math;
 Terminal=false

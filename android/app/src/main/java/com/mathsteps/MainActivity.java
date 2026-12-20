@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         TextView status = new TextView(this);
-        status.setText("Loading MathSteps…");
+        status.setText("Loading MathWalk…");
         status.setTextSize(18);
         status.setPadding(48, 48, 48, 48);
         setContentView(status);

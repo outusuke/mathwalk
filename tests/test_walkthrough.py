@@ -93,7 +93,7 @@ def test_quadratic_factor_pages_show_pair_search():
 
 def test_quadratic_formula_pages():
     sol = solve("x^2-2x-1=0")
-    assert "\\frac{-b \\pm \\sqrt{D}}{2a}" in _tex(sol, "quadratic_formula")[0]
+    assert "\\dfrac{-b \\pm \\sqrt{D}}{2a}" in _tex(sol, "quadratic_formula")[0]
     assert len(sol.steps[2].walk) >= 3 and len(sol.steps[-1].walk) == 4        # roots + check per root
 
 

@@ -536,7 +536,11 @@ def test_trig_method_picker_switches_steps(page):
 
 
 def type_in_editor(pg, keys):
-    pg.locator("math-field").click()
+    for _ in range(50):      # a click that lands while the page is still moving does not focus the editor
+        pg.locator("math-field").click()
+        if pg.evaluate("document.activeElement.tagName") == "MATH-FIELD":
+            break
+        pg.wait_for_timeout(100)
     pg.keyboard.type(keys)
 
 

@@ -526,3 +526,12 @@ def combine_logs_walk(before_tex, powered, after_tex):
         frames.append(board_frame(_stack(rows), "A number in front goes up as a power."))
     frames.append(board_frame(result(after_tex), "Add logs by multiplying, subtract them by dividing."))
     return frames
+
+
+def collect_walk(l, r, mid, x, rel):
+    """x-terms to the left, numbers to the right: what is taken from both sides (red), then the result (green)."""
+    gone = [t for t in (r.coeff(x) * x, l.subs(x, 0)) if t != 0]
+    cut = "".join(move(rf"- {paren(L(t), t.is_Add or t.could_extract_minus_sign())}") for t in gone)
+    return [board_frame(rf"{L(l)} {rel} {L(r)}", "Start from this."),
+            board_frame(rf"{L(l)} {cut} {rel} {L(r)} {cut}", "Take the same thing from both sides."),
+            board_frame(result(rf"{L(mid.lhs)} {rel} {L(mid.rhs)}"), "Collect the like terms.")]

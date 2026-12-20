@@ -12,7 +12,7 @@ from .linear import divide_walk
 from .models import Solution, make_step, fmt, fmt_latex, sub
 from . import verify as V
 from .parser import ParseError, parse
-from .walks import ineq_sign_walk, ineq_answer_frame, ineq_const_walk, standard_walk
+from .walks import collect_walk, ineq_sign_walk, ineq_answer_frame, ineq_const_walk, standard_walk
 from .walkthrough import tex_frame
 from .teach import factor_subs
 
@@ -204,7 +204,7 @@ def _solve_linear(l, op, r, x, truth, problem):
     if fmt(mid) != fmt(cur):
         s = make_step("collect_terms", "Move the x-terms to the left and the numbers to the right (do the opposite operation on both sides).",
                       cur, mid, V.same_set(sp.solveset(mid, x, R), truth),
-                      substeps=_collect_subs(l, op, r, x))
+                      substeps=_collect_subs(l, op, r, x), walk=collect_walk(l, r, mid, x, _LATEX[op]))
         sol.steps.append(s)
         cur = mid
     if a != 1:

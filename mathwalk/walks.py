@@ -546,3 +546,16 @@ def let_walk(before_tex, u, expr, after_tex):
     return [board_frame(before_tex, "Start from this."),
             board_frame(rf"\text{{let }} {L(u)} = {move(L(expr))}", f"Give {fmt(expr)} a short name."),
             board_frame(result(after_tex), f"Write the equation in {L(u)}.")]
+
+
+def pair_check_walk(eqs, syms, pairs):
+    """Each solution put into every equation (red), then both sides worked out and ticked (green)."""
+    out = []
+    for m in pairs:
+        names = {s: move(par(v)) for s, v in zip(syms, m)}
+        put = [rf"{L(e.lhs, symbol_names=names)} = {L(e.rhs, symbol_names=names)}" for e in eqs]
+        done = [result(rf"{L(sp.simplify(e.lhs.subs(dict(zip(syms, m)))))} = {L(sp.simplify(e.rhs.subs(dict(zip(syms, m)))))} \;\checkmark")
+                for e in eqs]
+        who = ", ".join(f"{s} = {v}" for s, v in zip(syms, m))
+        out += [board_frame(_stack(put), f"Put {who} into both equations."), board_frame(_stack(done), "Both sides match.")]
+    return out

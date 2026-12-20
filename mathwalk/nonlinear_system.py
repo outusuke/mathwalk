@@ -130,7 +130,7 @@ def substitution_steps(eqs, syms, res):
         sat = all(sp.simplify((e.lhs - e.rhs).subs(dict(zip(syms, m)))) == 0 for m in mine for e in eqs)
         steps.append(_step("check", "Check each pair in BOTH original equations.", eqs,
                            "   or   ".join(", ".join(f"{fmt(s)} = {fmt(val)}" for s, val in zip(syms, m)) + " ✓" for m in mine),
-                           sat, substeps=_check_subs(eqs, mine, syms)))
+                           sat, substeps=_check_subs(eqs, mine, syms), walk=walks.pair_check_walk(eqs, syms, mine)))
         return steps
     except SOFT_ERRORS + (TypeError, ValueError, StopIteration):
         return None

@@ -7,7 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
-from .walks import approx_check_walk, combine_logs_walk, domain_walk, exponentiate_walk, keep_walk
+from .walks import approx_check_walk, combine_logs_walk, domain_walk, exponentiate_walk, keep_walk, let_walk, roots_walk
 from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
 from . import trig_walks as TW
@@ -209,12 +209,14 @@ def _solve_trig_poly(eq, x, problem):
                                substeps=[sub(f"Notice that {fmt(t)} appears like an ordinary unknown (squares and such of it). Give it a short name: u = {fmt(t)}.",
                                              rf"u = {sp.latex(t)}"),
                                          sub(f"Replace every {fmt(t)} by u. The equation becomes an ordinary polynomial in u.", fmt_latex(_eq(g, 0))),
-                                         sub(f"Warning: u is just a stand-in for {fmt(t)}, so at the end we must go back to x.")]))
+                                         sub(f"Warning: u is just a stand-in for {fmt(t)}, so at the end we must go back to x.")],
+                               walk=let_walk(fmt_latex(eq), u, t, fmt_latex(_eq(g, 0)))))
     u_ = sp.Symbol("u")
     shown = [_eq(u_, r_) for r_ in roots] if roots else "no real u"
     sol.steps.append(make_step("solve_for_u", "Solve this polynomial for u.",
                                _eq(sp.factor(g), 0), shown, V.roots_are(_eq(g, 0), roots, u, R),
-                               substeps=poly_solve_subs(_eq(g, 0), u)))
+                               substeps=poly_solve_subs(_eq(g, 0), u),
+                               walk=roots_walk(_eq(g, 0), u, roots) if roots else None))
     if not roots:
         sol.steps.append(make_step("no_real_u", "The polynomial has no real roots, so there is no solution.",
                                    "no real u", "no solution", V.has_no_solution(_eq(g, 0), u, R)))

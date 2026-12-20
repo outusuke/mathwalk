@@ -7,7 +7,7 @@ from .models import Solution, make_step, fmt, fmt_latex, sub
 from .linear import isolate_walk, solve_linear
 from .walkthrough import balance_walk, paren
 from .quadratic import solve_quadratic
-from .walks import forbidden_walk, keep_walk, quad_check_walk, roots_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
+from .walks import forbidden_walk, let_walk, put_back_walk, keep_walk, quad_check_walk, roots_walk, same_base_walk, split_abs_walk, square_walk, take_log_walk, zero_product_walk
 from . import verify as V
 from .teach import exp_same_base_subs, exp_take_log_subs, check_subs, two_cases_subs, factor_subs, zero_product_subs, solve_case_subs
 
@@ -278,7 +278,8 @@ def _exponential_in_u(eq, x, problem, pw):
     sol.steps.append(make_step(
         "substitute_power", f"Every power is a power of {_ptxt(b, x)}, so let u = {_ptxt(b, x)}. Since a power of a positive number is positive, u > 0.",
         eq, _eq(g, 0), sp.simplify(sp.powsimp(sp.expand_power_exp(f - g.subs(u, b ** x)))) == 0,
-        substeps=[sub(f"{fmt(p)} = {fmt(mapping[p])}") for p in pw]))
+        substeps=[sub(f"{fmt(p)} = {fmt(mapping[p])}") for p in pw],
+        walk=let_walk(fmt_latex(eq), u, b ** x, fmt_latex(_eq(g, 0)))))
     cur = _eq(g, 0)
     if k:
         cur = _eq(poly, 0)
@@ -286,7 +287,8 @@ def _exponential_in_u(eq, x, problem, pw):
                                    _eq(g, 0), cur, sp.simplify(poly - g * u ** k) == 0))
     roots_u, subs = _inner(cur, u)
     sol.steps.append(make_step("solve_for_u", "Solve for u.", cur, "   or   ".join(f"u = {fmt(r)}" for r in roots_u),
-                               V.roots_are(cur, roots_u, u), substeps=subs))
+                               V.roots_are(cur, roots_u, u), substeps=subs,
+                               walk=roots_walk(cur, u, roots_u) if roots_u else None))
     pos = [r for r in roots_u if r.is_real and r.is_positive]
     if len(pos) != len(roots_u):
         sol.steps.append(make_step("keep_positive", "u = " + _ptxt(b, x) + " must be positive, so drop any other value.",
@@ -303,7 +305,8 @@ def _exponential_in_u(eq, x, problem, pw):
                                    substeps=[sub(f"u was only a stand-in for {_ptxt(b, x)}, so for each value of u we now solve {_ptxt(b, x)} = u.")]
                                    + [t for q in sorted(pos, key=lambda q: float(sp.N(q)))
                                       for t in [sub(f"For u = {fmt(q)}:")] + (exp_same_base_subs(q, b, sp.log(q, b), x, x)
-                                                                             if sp.simplify(sp.log(q, b)).is_Rational else exp_take_log_subs(q, b, x, x))]))
+                                                                             if sp.simplify(sp.log(q, b)).is_Rational else exp_take_log_subs(q, b, x, x))],
+                                   walk=put_back_walk(u, b ** x, pos, (x, roots))))
     _check_step(sol, eq, x, roots)
     sol.alt_forms = [f"x ≈ {sp.N(r, 6)}" for r in roots if not r.is_Rational]
     return _finish(sol, eq, x, roots)

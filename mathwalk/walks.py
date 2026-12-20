@@ -171,11 +171,15 @@ def roots_walk(eq, var, roots) -> list:
             board_frame(_or([f"{L(var)} = {result(L(r))}" for r in roots]), "These are the solutions.")]
 
 
-def put_back_walk(u, xk, roots) -> list:
+def put_back_walk(u, xk, roots, finish=None) -> list:
+    """finish: optional (symbol, solutions) to end on x = ... instead of the put-back equations."""
     out = []
     for r in roots:
         out += [board_frame(f"{L(u)} = {L(r)}", f"Put {fmt(xk)} back in place of {u}."),
                 board_frame(f"{move(L(xk))} = {L(r)}", f"Write {fmt(xk)} where {u} was.")]
+    if finish:
+        v, sols = finish
+        return out + [board_frame(_or([result(f"{L(v)} = {L(q)}") for q in sols]), f"Solve each equation for {L(v)}.")]
     return out + [board_frame(_or([f"{result(L(xk))} = {L(r)}" for r in roots]), f"Now solve each equation for {fmt(xk)}.")]
 
 
@@ -535,3 +539,10 @@ def collect_walk(l, r, mid, x, rel):
     return [board_frame(rf"{L(l)} {rel} {L(r)}", "Start from this."),
             board_frame(rf"{L(l)} {cut} {rel} {L(r)} {cut}", "Take the same thing from both sides."),
             board_frame(result(rf"{L(mid.lhs)} {rel} {L(mid.rhs)}"), "Collect the like terms.")]
+
+
+def let_walk(before_tex, u, expr, after_tex):
+    """Name a repeated expression u (red), then the equation written in u (green)."""
+    return [board_frame(before_tex, "Start from this."),
+            board_frame(rf"\text{{let }} {L(u)} = {move(L(expr))}", f"Give {fmt(expr)} a short name."),
+            board_frame(result(after_tex), f"Write the equation in {L(u)}.")]

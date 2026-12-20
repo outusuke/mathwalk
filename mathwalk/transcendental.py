@@ -7,7 +7,7 @@ from .errors import SOFT_ERRORS
 from .balance import balance
 from .models import Solution, make_step, fmt, fmt_latex, sub, Ratio
 from .advanced import _inner
-from .walks import approx_check_walk, domain_walk, exponentiate_walk, keep_walk
+from .walks import approx_check_walk, combine_logs_walk, domain_walk, exponentiate_walk, keep_walk
 from .walkthrough import balance_walk, paren
 from .inequality import set_ineq_text
 from . import trig_walks as TW
@@ -363,7 +363,9 @@ def solve_log(eq, x, problem):
     merged = f"log({fmt(merged_arg)}) = {fmt(rhs_val)}"
     if len(terms) > 1 or terms[0][0] != 1:
         sol.steps.append(make_step("combine_logs", "Combine the logarithms into one.", step0, merged,
-                                   V.is_zero(lhs_expr - sp.log(merged_arg.expr), positive_logs=True), substeps=subs))
+                                   V.is_zero(lhs_expr - sp.log(merged_arg.expr), positive_logs=True), substeps=subs,
+                                   walk=combine_logs_walk(fmt_latex(step0), [(c, a) for c, a in terms if c != 1],
+                                                          rf"\log\left({fmt_latex(merged_arg)}\right) = {fmt_latex(rhs_val)}")))
     exp_val = sp.exp(rhs_val)
     expo = f"{fmt(merged_arg)} = {fmt(exp_val)}"
     sol.steps.append(make_step(

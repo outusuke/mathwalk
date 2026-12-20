@@ -516,3 +516,13 @@ def keep_walk(x, cands, good, why):
         return rf"{L(x)} = {L(r)}" if len(L(r)) < 18 else rf"{L(x)} \approx {L(sp.N(r, 4))}"
     rows = [result(line(r)) if r in good else strike(line(r)) + r"\;" for r in cands]
     return [board_frame(_stack(rows), why)]
+
+
+def combine_logs_walk(before_tex, powered, after_tex):
+    """powered: (c, a) pairs with c != 1. Power rule rows (green), then the single logarithm (green)."""
+    frames = [board_frame(before_tex, "Start from this.")]
+    if powered:
+        rows = [rf"{L(c)}\log {paren(L(a), a.is_Add)} = {result(rf'\log {paren(L(sp.Pow(a, c, evaluate=False)), True)}')}" for c, a in powered]
+        frames.append(board_frame(_stack(rows), "A number in front goes up as a power."))
+    frames.append(board_frame(result(after_tex), "Add logs by multiplying, subtract them by dividing."))
+    return frames

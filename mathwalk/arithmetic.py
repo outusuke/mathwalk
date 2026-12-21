@@ -10,7 +10,7 @@ from .errors import SOFT_ERRORS
 from .models import Solution, make_step, fmt, fmt_latex, sub, decimal_mode, _DEC
 from .parser import parse, has_decimals
 from . import walkthrough as wt
-from .fraction_walks import fraction_alt_walks, mixed_number_walk
+from .fraction_walks import fraction_alt_walks, many_fractions_walk, mixed_number_walk
 
 
 def _is_num(n) -> bool:
@@ -377,6 +377,8 @@ def _walk(node, value):
                     fr = wt.fraction_addsub(x, y)
                     if fr:
                         return ("Subtract the fractions" if y < 0 else "Add the fractions"), fr
+            if node.is_Add and len(args) >= 3:
+                return "Add the fractions", many_fractions_walk(args, value)
             if node.is_Mul and len(args) == 2:
                 fr = wt.fraction_mul(*args)
                 if fr:

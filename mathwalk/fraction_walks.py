@@ -117,6 +117,38 @@ def _fraction_division(node):
     return sp.Mul(*tops) / sp.Mul(*[b for b in bottoms if b.is_Integer]), fr[0]
 
 
+def many_fractions_walk(args, value):
+    """a/b + c/d + e/f ...: one common bottom for all, then add the tops."""
+    fr = [sp.Rational(a) for a in args]
+    L = int(sp.ilcm(*[int(f.q) for f in fr]))
+    mult = [L // int(f.q) for f in fr]
+
+    def join(parts):
+        out = parts[0]
+        for f, part in zip(fr[1:], parts[1:]):
+            out += (r" - " if f < 0 else r" + ") + part
+        return out
+
+    start = join([_fr(abs(f)) if i else _val(f) for i, f in enumerate(fr)])
+    frames = [board_frame(start, "Start from this."),
+              board_frame(rf"\text{{common bottom}} = {move(L)}", f"The bottoms are {', '.join(str(int(f.q)) for f in fr)}. The smallest number they all go into is {L}.")]
+    scaled = join([rf"\dfrac{{{abs(int(f.p))} {move(rf'\cdot {m}')}}}{{{int(f.q)} {move(rf'\cdot {m}')}}}" if i else
+                   rf"{'-' if f < 0 else ''}\dfrac{{{abs(int(f.p))} {move(rf'\cdot {m}')}}}{{{int(f.q)} {move(rf'\cdot {m}')}}}"
+                   for i, (f, m) in enumerate(zip(fr, mult))])
+    frames.append(board_frame(scaled, f"Give every fraction the bottom {L} by multiplying its top and bottom by the same number."))
+    tops = [int(f.p) * m for f, m in zip(fr, mult)]
+    same = join([rf"\dfrac{{{abs(t)}}}{{{L}}}" if i else rf"{'-' if t < 0 else ''}\dfrac{{{abs(t)}}}{{{L}}}" for i, t in enumerate(tops)])
+    frames.append(board_frame(same, "The bottoms are equal now, so only the tops change."))
+    total = sum(tops)
+    sums = "".join((("-" if t < 0 else "+") if i else ("-" if t < 0 else "")) + str(abs(t)) for i, t in enumerate(tops))
+    frames.append(board_frame(result(rf"\dfrac{{{sums}}}{{{L}}} = \dfrac{{{total}}}{{{L}}}"), f"Add the tops: the sum is {total} over {L}."))
+    g = gcd(abs(total), L)
+    if g > 1 and L > 1:
+        frames.append(board_frame(rf"\dfrac{{{total}}}{{{L}}} = \dfrac{{{total} {move(rf'\div {g}')}}}{{{L} {move(rf'\div {g}')}}}", f"Both numbers divide by {g}, so simplify."))
+        frames.append(board_frame(result(_val(value)), "That is the answer in its simplest form."))
+    return frames
+
+
 def fraction_alt_walks(node, args, value, flat_pair):
     """Extra 'another way' pagers for one fraction operation: [{"title", "frames"}]."""
     out = []

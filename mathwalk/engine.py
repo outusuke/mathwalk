@@ -5,6 +5,7 @@ import re
 import sympy as sp
 from sympy.printing.latex import LatexPrinter
 from .compare import compare_numbers
+from .fraction_of import fraction_of
 from .percent import percent_problem
 from .errors import SOFT_ERRORS
 
@@ -114,6 +115,8 @@ def _reads_log_as_ln(text: str) -> bool:
 
 def _solve(problem: str, var: str | None = None) -> Solution:
     text = problem.strip()
+    if " of " in text.lower() and (done := fraction_of(text, problem)):
+        return done
     if ("%" in text or "percent" in text.lower()) and (done := percent_problem(text, problem)):
         return done
 

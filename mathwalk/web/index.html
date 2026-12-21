@@ -594,7 +594,9 @@ function render(all, pick){
     const a = card("answer"); a.hidden = cards.length > 0; a.append("Answer: "); const m = document.createElement("span"); m.className = "ans"; tex(m, d.answer_latex || d.answer);
     a.appendChild(m);
     (d.alt_forms||[]).forEach(t => { const e = document.createElement("div"); e.className = "alt"; e.textContent = t; a.appendChild(e); });
-    (d.alt_walks||[]).forEach(w => { const hb = document.createElement("button"); hb.className = "how"; hb.textContent = w.title + " ▸";
+    (d.alt_walks||[]).forEach(w => {
+      if(w.frames.every(f => f.board)){ const h = document.createElement("div"); h.className = "alt"; h.textContent = w.title; a.append(h, board(w.frames)); return; }
+      const hb = document.createElement("button"); hb.className = "how"; hb.textContent = w.title + " ▸";
       hb.onclick = () => openViewer(w.title, w.frames); addPreview(a, w.title, w.frames); a.appendChild(hb); });
     if(d.check !== "exact"){ const w = document.createElement("div");
       w.className = d.check === "sampled" ? "note warn" : "note err";

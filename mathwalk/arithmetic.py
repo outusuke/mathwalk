@@ -10,6 +10,7 @@ from .errors import SOFT_ERRORS
 from .models import Solution, make_step, fmt, fmt_latex, sub, decimal_mode, _DEC
 from .parser import parse, has_decimals
 from . import walkthrough as wt
+from .power_walks import power_walk, root_walk
 from .fraction_walks import fraction_alt_walks, many_fractions_walk, mixed_number_walk
 
 
@@ -383,6 +384,12 @@ def _walk(node, value):
                 fr = wt.fraction_mul(*args)
                 if fr:
                     return "Multiply the fractions", fr
+        if node.is_Pow and node.base.is_Integer and node.exp.is_Integer and 2 <= node.exp <= 8 and abs(node.base) < 1000 and node.base != 0:
+            return "Evaluate the power", power_walk(int(node.base), int(node.exp), value)
+        if node.is_Pow and node.exp == sp.Rational(1, 2) and node.base.is_Integer and node.base > 1:
+            frames = root_walk(int(node.base), value)
+            if frames:
+                return "Simplify the root", frames
         pair = _flat_fraction_product(node)
         if pair:
             fr = wt.fraction_mul(*pair)

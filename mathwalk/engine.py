@@ -5,6 +5,7 @@ import re
 import sympy as sp
 from sympy.printing.latex import LatexPrinter
 from .compare import compare_numbers
+from .percent import percent_of
 from .errors import SOFT_ERRORS
 
 from .arithmetic import solve_arithmetic
@@ -113,6 +114,8 @@ def _reads_log_as_ln(text: str) -> bool:
 
 def _solve(problem: str, var: str | None = None) -> Solution:
     text = problem.strip()
+    if "%" in text and (done := percent_of(text, problem)):
+        return done
 
     # ---- derivative: "d/dx x^2 sin(x)", "derivative of ...", "diff(...)" ----
     m = _DERIV_RE.match(text)

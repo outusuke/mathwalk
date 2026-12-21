@@ -91,6 +91,32 @@ def prime_factor_walk(p, q, value):
     ]
 
 
+def _show(r) -> str:
+    return str(r) if r.is_Integer else rf"\dfrac{{{r.p}}}{{{r.q}}}"
+
+
+def flip_walk(a, b, value):
+    """a / b for a fraction b: keep a, change the sign to times, flip b (red), then multiply."""
+    return [
+        board_frame(rf"{_show(a)} \div {_show(b)}", "Start from this."),
+        board_frame(rf"{_show(a)} {move(r'\cdot')} \dfrac{{{move(str(b.q))}}}{{{move(str(b.p))}}}",
+                    "Keep the first one, change the divide to times, and flip the second fraction upside down."),
+        board_frame(rf"\dfrac{{{a.p} \cdot {b.q}}}{{{a.q} \cdot {b.p}}} = {result(_val(value))}", "Now multiply across, and simplify."),
+    ]
+
+
+def _fraction_division(node):
+    """(dividend, divisor) when node is a positive number divided by one positive fraction, else None."""
+    tops = [x for x in node.args if not (x.is_Pow and x.exp == -1)]
+    bottoms = [x.base for x in node.args if x.is_Pow and x.exp == -1]
+    if not all(x.is_Integer and x > 0 for x in tops) or not bottoms:
+        return None
+    fr = [b for b in bottoms if not b.is_Integer]
+    if len(fr) != 1 or not fr[0].is_Rational or fr[0] <= 0:
+        return None
+    return sp.Mul(*tops) / sp.Mul(*[b for b in bottoms if b.is_Integer]), fr[0]
+
+
 def fraction_alt_walks(node, args, value, flat_pair):
     """Extra 'another way' pagers for one fraction operation: [{"title", "frames"}]."""
     out = []
@@ -103,6 +129,8 @@ def fraction_alt_walks(node, args, value, flat_pair):
             frames = cancel_first_walk(*flat_pair, value)
             if frames:
                 out.append({"title": "Another way: cancel before multiplying", "frames": frames})
+        elif node.is_Mul and (div := _fraction_division(node)):
+            out.append({"title": "Another way: keep, change, flip", "frames": flip_walk(*div, value)})
         elif node.is_Mul and len(node.args) == 2 and value.is_Rational and not value.is_Integer:
             n, d = sp.fraction(node)
             if n.is_Integer and d.is_Integer and n > 1 and d > 1:
@@ -112,3 +140,47 @@ def fraction_alt_walks(node, args, value, flat_pair):
     except (TypeError, ValueError, ZeroDivisionError):
         return []
     return out
+
+
+_TOKEN = r"(?P<mixed>(\d+)\s+(\d+)\s*/\s*(\d+))|(?P<frac>(\d+)\s*/\s*(\d+))|(?P<int>\d+)|(?P<op>[+\-*×·÷])|(?P<sp>\s+)"
+
+
+def mixed_number_walk(text, value):
+    """Typed mixed numbers (1 1/2 + 2 1/3): change each to an improper fraction (red), work it out (green), and change back. None if there is none."""
+    import re
+    pieces, pos = [], 0
+    for m in re.finditer(_TOKEN, text):
+        if m.start() != pos:
+            return None
+        pos = m.end()
+        if m["sp"]:
+            continue
+        pieces.append(m)
+    if pos != len(text) or not any(m["mixed"] for m in pieces):
+        return None
+    ops = {"+": "+", "-": "-", "*": r"\cdot", "×": r"\cdot", "·": r"\cdot", "÷": r"\div"}
+    shown, improper = [], []
+    for m in pieces:
+        if m["mixed"]:
+            w, n, d = int(m.group(2)), int(m.group(3)), int(m.group(4))
+            shown.append(rf"{w}\dfrac{{{n}}}{{{d}}}")
+            improper.append(move(rf"\dfrac{{{w * d + n}}}{{{d}}}"))
+        elif m["frac"]:
+            shown.append(rf"\dfrac{{{m.group(6)}}}{{{m.group(7)}}}")
+            improper.append(shown[-1])
+        elif m["int"]:
+            shown.append(m["int"])
+            improper.append(m["int"])
+        else:
+            shown.append(ops[m["op"]])
+            improper.append(ops[m["op"]])
+    frames = [
+        board_frame(" ".join(shown), "Start from this."),
+        board_frame(" ".join(improper), "Turn each mixed number into one fraction: whole number times the bottom, plus the top."),
+        board_frame(result(_val(value)), "Work it out with fractions, as in the steps above."),
+    ]
+    if value.is_Rational and not value.is_Integer and abs(value) > 1:
+        whole, rest = divmod(abs(int(value.p)), int(value.q))
+        frames.append(board_frame(rf"{_val(value)} = {result(('-' if value < 0 else '') + rf'{whole}\dfrac{{{rest}}}{{{value.q}}}')}",
+                                  "Change back to a mixed number: how many whole ones, and what is left over."))
+    return frames

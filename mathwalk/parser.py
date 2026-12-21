@@ -82,8 +82,10 @@ def normalize(text: str) -> str:
         raise ParseError("'not equal' is not supported. Solve the equation, then exclude that value yourself.")
     if "±" in text:
         raise ParseError("± stands for two equations. Solve the + case and the − case separately.")
+    text = re.sub(r"÷\s*(\d+)\s*/\s*(\d+)", r"÷(\1/\2)", text)      # 2/3 ÷ 4/5 divides by the fraction 4/5
     for k, v in _REPLACE.items():
         text = text.replace(k, v)
+    text = re.sub(r"(?<![\w.^/])(\d+)\s+(\d+)\s*/\s*(\d+)(?![\w.])", r"(\1+\2/\3)", text)      # 1 1/2 is one and a half
     text = re.sub(r"√\s*\(", "sqrt(", text)
     text = re.sub(r"√\s*([A-Za-z0-9_.]+)", r"sqrt(\1)", text)
     text = re.sub(r"\\left|\\right", "", text)

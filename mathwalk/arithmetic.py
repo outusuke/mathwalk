@@ -10,7 +10,7 @@ from .errors import SOFT_ERRORS
 from .models import Solution, make_step, fmt, fmt_latex, sub, decimal_mode, _DEC
 from .parser import parse, has_decimals
 from . import walkthrough as wt
-from .fraction_walks import fraction_alt_walks
+from .fraction_walks import fraction_alt_walks, mixed_number_walk
 
 
 def _is_num(n) -> bool:
@@ -674,6 +674,9 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
     first = _find(expr)
     if first and not dec and len(sol.steps) == 1:
         sol.alt_walks += fraction_alt_walks(first[1], _signed_args(first[1]), truth, _flat_fraction_product(first[1]))
+    mixed = None if dec else mixed_number_walk(problem, truth)
+    if mixed:
+        sol.alt_walks.append({"title": "Mixed numbers: change to fractions", "frames": mixed})
     _decimal_walk(sol, truth, dec)
     sol.verified = all(s.verified for s in sol.steps) and sp.simplify(cur.doit() - truth) == 0
     return sol

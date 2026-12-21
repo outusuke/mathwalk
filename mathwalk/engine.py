@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import sympy as sp
 from sympy.printing.latex import LatexPrinter
+from .compare import compare_numbers
 from .errors import SOFT_ERRORS
 
 from .arithmetic import solve_arithmetic
@@ -163,7 +164,8 @@ def _solve(problem: str, var: str | None = None) -> Solution:
         if (l - r).has(sp.I):
             raise UnsupportedProblem("Complex numbers can't be put in order, so this inequality has no meaning.")
         if not (l.free_symbols | r.free_symbols) and var is None:
-            return _constant_relation(text, l, op, r, problem)
+            compared = None if _typed_symbols(text) else compare_numbers(text, l, op, r, problem)
+            return compared or _constant_relation(text, l, op, r, problem)
         x = _pick_var(l + r, var)
         if any(t.has(x) for t in (l - r).atoms(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc)):
             # SymPy gives one turn of a periodic answer, so only the shapes we can prove are answered

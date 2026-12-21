@@ -1,4 +1,4 @@
-package com.mathsteps;
+package com.mathwalk;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

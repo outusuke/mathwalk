@@ -1,4 +1,4 @@
-package com.mathsteps;
+package com.mathwalk;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
                     try (FileOutputStream out = new FileOutputStream(png)) {
                         out.write(Base64.decode(base64, Base64.DEFAULT));
                     }
-                    Uri uri = Uri.parse("content://com.mathsteps.share/" + png.getName());
+                    Uri uri = Uri.parse("content://com.mathwalk.share/" + png.getName());
                     Intent send = new Intent(Intent.ACTION_SEND);
                     send.setType("image/png");
                     send.putExtra(Intent.EXTRA_STREAM, uri);

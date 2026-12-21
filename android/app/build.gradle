@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace 'com.mathsteps'
+    namespace 'com.mathwalk'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.mathsteps"
+        applicationId "com.mathwalk"
         minSdk 24
         targetSdk 34
         versionCode 1

@@ -9,7 +9,7 @@
         android:theme="@style/AppTheme">
         <provider
             android:name=".ShareProvider"
-            android:authorities="com.mathsteps.share"
+            android:authorities="com.mathwalk.share"
             android:exported="false"
             android:grantUriPermissions="true" />
         <activity

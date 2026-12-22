@@ -35,7 +35,8 @@ from .limit import LIM_RE, parse_limit, solve_limit
 from .rational import simplify_rational
 from . import transcendental
 from .numeric import solve_numeric
-from .teach import expand_subs, combine_like_subs
+from .teach import expand_subs, combine_like_subs, factor_subs
+from .walks import box_expand_walk, quad_factor_walk
 
 
 class UnsupportedProblem(ValueError):
@@ -535,10 +536,17 @@ def _simplify_expression(expr, problem) -> Solution:
     nxt = sp.expand(cur)
     if nxt != cur:
         sol.steps.append(make_step("expand", "Expand brackets and multiply out.", cur, nxt, same_expr_real(cur, nxt),
-                                   substeps=expand_subs(cur, nxt)))
+                                   substeps=expand_subs(cur, nxt), walk=box_expand_walk(cur, nxt) or None))
         cur = nxt
     final = simpler_form(cur, real=True)
-    if final is not None:
+    if final is not None and sol.steps and sp.expand(final) == cur:
+        final = None                  # typed brackets were asked to be multiplied out; don't fold them back
+    if final is None and not sol.steps:
+        final = _factored(cur)
+    if final is not None and sp.expand(final) == cur and not sol.steps:
+        sol.steps.append(_factor_step(cur, final))
+        cur = final
+    elif final is not None:
         sol.steps.append(make_step("simplify", "Combine and simplify.", cur, final, same_expr_real(cur, final),
                                    substeps=combine_like_subs(cur, final)))
         cur = final
@@ -558,6 +566,30 @@ def _simplify_expression(expr, problem) -> Solution:
         if note:
             sol.alt_forms.append(note)
     return sol
+
+
+def _factored(e):
+    """sp.factor(e) for a polynomial in letters that does change, else None."""
+    try:
+        if not e.free_symbols or not e.is_polynomial(*e.free_symbols):
+            return None
+        f = sp.factor(e)
+    except SOFT_ERRORS:
+        return None
+    return f if f != e else None
+
+
+def _factor_step(cur, final):
+    syms = sorted(cur.free_symbols, key=str)
+    walk, subs = None, []
+    if len(syms) == 1:
+        x = syms[0]
+        subs = factor_subs(cur, x)
+        P = sp.Poly(cur, x)
+        if P.degree() == 2:
+            c, b, a = (P.coeff_monomial(x ** k) for k in (0, 1, 2))
+            walk = quad_factor_walk(a, b, c, x, cur, final, zero=False) or None
+    return make_step("factor", "Factor the expression.", cur, final, same_expr_real(cur, final), substeps=subs, walk=walk)
 
 
 def _pole_conditions(e):

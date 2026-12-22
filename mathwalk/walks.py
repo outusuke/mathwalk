@@ -49,7 +49,7 @@ def _pair_table(prod: int, total: int):
     return hit, r"\begin{array}{l}" + r" \\ ".join(rows) + r"\end{array}"
 
 
-def quad_factor_walk(a, b, c, x, std, factored) -> list:
+def quad_factor_walk(a, b, c, x, std, factored, zero=True) -> list:
     if not all(v.is_Integer for v in (a, b, c)) or c == 0:
         return []
     a, b, c = int(a), int(b), int(c)
@@ -58,7 +58,7 @@ def quad_factor_walk(a, b, c, x, std, factored) -> list:
     if not hit:
         return []
     p, q = hit
-    fr = [board_frame(f"{L(std)} = 0", "We want to write this quadratic as a product of two brackets."),
+    fr = [board_frame(f"{L(std)}{' = 0' if zero else ''}", "We want to write this quadratic as a product of two brackets."),
           board_frame(rf"a = {result(a)},\quad b = {result(b)},\quad c = {result(c)}",
                     "Compare with ax² + bx + c = 0 to read off a, b and c."),
           board_frame(table, f"Find two numbers that multiply to {'c' if a == 1 else 'a·c'} = {prod} and add to b = {b}. "
@@ -75,6 +75,46 @@ def quad_factor_walk(a, b, c, x, std, factored) -> list:
                             "Factor each pair of terms. Both now contain the same bracket."))
         fr.append(board_frame(rf"{L(std)} = {result(L(factored))}", "Factor out the common bracket."))
     return fr
+
+
+def _two_terms(e, x):
+    """The two terms of a bracket like x + 2 or 2x - 3, highest power first, or None."""
+    if not e.is_Add or len(e.args) != 2 or e.free_symbols != {x} or not e.is_polynomial(x):
+        return None
+    return sorted(e.args, key=lambda t: -sp.degree(t, x))
+
+
+def box_expand_walk(cur, nxt) -> list:
+    """(x+2)(x+3) or (x+2)^2 as a box of four products, or [] when the brackets are not that simple."""
+    if cur.is_Pow and cur.exp == 2:
+        left = right = cur.base
+    elif cur.is_Mul and len(cur.args) == 2:
+        left, right = cur.args
+    else:
+        return []
+    syms = cur.free_symbols
+    if len(syms) != 1:
+        return []
+    x = next(iter(syms))
+    top, side = _two_terms(right, x), _two_terms(left, x)
+    if not top or not side:
+        return []
+
+    def head(t, first):
+        return L(t) if first or t.could_extract_minus_sign() else "+" + L(t)
+
+    cells = [[sp.expand(r * c) for c in top] for r in side]
+    grid = (r"\begin{array}{c|cc} & " + " & ".join(head(t, i == 0) for i, t in enumerate(top)) + r" \\ \hline "
+            + r" \\ ".join(head(r, i == 0) + " & " + " & ".join(move(L(c)) for c in row) for i, (r, row) in enumerate(zip(side, cells)))
+            + r"\end{array}")
+    flat = [c for row in cells for c in row]
+    parts = " ".join(head(c, i == 0) for i, c in enumerate(flat))
+    same = " The two middle boxes are equal, so the middle term is twice one of them." if left == right else ""
+    return [board_frame(f"{par(left)}{par(right)}" if left != right else f"{par(left)}^{{2}}", "Start from this."),
+            board_frame(grid, "Put the terms of one bracket across the top and the terms of the other down the side. "
+                              "Each box is its row term times its column term." + same),
+            board_frame(parts, "Write down the four boxes."),
+            board_frame(f"{parts} = {result(L(nxt))}", "Combine the like terms.")]
 
 
 def standard_walk(lhs, rhs, std, rel="=") -> list:

@@ -7,6 +7,7 @@ from sympy.printing.latex import LatexPrinter
 from .compare import compare_numbers
 from .averages import average_problem
 from .convert import convert_problem
+from .rounding import rounding_problem
 from .divisors import divisor_problem
 from .fraction_of import fraction_of
 from .ratio import ratio_share
@@ -119,6 +120,8 @@ def _reads_log_as_ln(text: str) -> bool:
 
 def _solve(problem: str, var: str | None = None) -> Solution:
     text = problem.strip()
+    if re.match(r"\s*round\s", text, re.I) and (done := rounding_problem(text, problem)):
+        return done
     if (done := convert_problem(text, problem)):
         return done
     if re.match(r"\s*(gcd|gcf|hcf|lcm|prime factors|factors)\b", text, re.I) and (done := divisor_problem(text, problem)):

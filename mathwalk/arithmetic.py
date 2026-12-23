@@ -4,6 +4,7 @@ from __future__ import annotations
 from math import gcd
 
 import math
+import re
 import sympy as sp
 from .errors import SOFT_ERRORS
 
@@ -86,6 +87,23 @@ def _sign_text(a, b, what: str) -> str:
     if (a < 0) != (b < 0):
         return f"The numbers have different signs, so the {what} is negative."
     return f"The numbers have the same sign, so the {what} is positive."
+
+
+def _sign_note(node) -> str:
+    """One sentence on the sign rule for a sum or product of two whole numbers when one of them is negative."""
+    args = _signed_args(node)
+    if len(args) != 2 or not all(a.is_Integer and a != 0 for a in args) or not any(a < 0 for a in args):
+        return ""
+    a, b = int(args[0]), int(args[1])
+    if node.is_Mul:
+        return "A negative times a negative is positive." if a < 0 and b < 0 else "The signs are different, so the product is negative."
+    if a < 0 and b < 0:
+        return f"Both are negative: add the sizes ({-a} + {-b}) and keep the minus sign."
+    if a + b == 0:
+        return "The sizes are equal and the signs differ, so they cancel."
+    big = a if abs(a) > abs(b) else b
+    return (f"The signs differ: subtract the smaller size from the bigger ({abs(big)} − {abs(a + b - big)}). "
+            f"The number with the bigger size, {big}, is {'negative' if big < 0 else 'positive'}, so the answer is {'negative' if a + b < 0 else 'positive'}.")
 
 
 def _division(a: int, b: int):
@@ -643,6 +661,11 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
             rule = "simplify_radical"
             label = (f"Simplify the root: take out the perfect square {k*k} (since {fmt(node.base)} = {k*k}·{node.base // (k*k)})"
                      if k > 1 else "Simplify the root")
+        if rule == "add" and not sol.steps and node.is_Add:
+            if re.search(r"-\s*\(\s*-", problem):
+                label += " (subtracting a negative number is the same as adding it)"
+            elif re.search(r"\+\s*\(\s*-", problem):
+                label += " (adding a negative number is the same as subtracting it)"
         wtitle, wframes = _walk(node, value)
         pair = _flat_fraction_product(node) if wtitle == "Multiply the fractions" else None
         if pair:                                  # say "2/3 × 3/4", not "2*3/(3*4)"
@@ -653,7 +676,7 @@ def _solve_arithmetic(problem: str, dec: bool) -> Solution:
         elif rule == "factorial" and node.args[0].is_Integer and node.args[0] >= 0:
             text, tex_before = f"{label}: {_factorial_text(int(node.args[0]), fmt(value))}", None
         else:
-            text, tex_before = f"{label}: {fmt(node, ordered=False)} = {fmt(value)}.", None
+            text, tex_before = f"{label}: {fmt(node, ordered=False)} = {fmt(value)}. {_sign_note(node)}".rstrip(), None
         st = make_step(
             rule, text, cur, nxt, verified=sp.simplify(nxt.doit() - truth) == 0, ordered=False,
             substeps=_substeps(node, value), walk=wframes, title=wtitle)
